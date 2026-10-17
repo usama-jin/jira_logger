@@ -30,7 +30,17 @@ A developer-focused Jira worklog management platform designed for rapid work log
 ### 4. 🎨 Dual Design System & Theme Switcher
 - **☀️ Elegent (Light Theme):** Warm cream canvas (`#FFF9F5`), amber accents (`#FF8E29`), and refined typography (`IBM Plex Sans` + `Poppins`).
 - **🌙 Corona (Dark Theme):** True deep black canvas (`#000000`), slate cards (`#191c24`), vibrant electric blue (`#0090e7`), and `Rubik` typography.
-- **Instant Switcher:** Segmented switch in the top navigation bar with persistent `localStorage` preference.
+- **🖥️ System Mode (default):** Follows your OS light/dark setting and switches live when it changes.
+- **Instant Switcher:** Elegent / Corona / System segmented switch in the top navigation bar, or press **Alt+T** to cycle. The preference is saved in `localStorage`.
+- **No flash on load:** The saved theme is applied before the first paint, so dark-mode users never see a white flash.
+- **Fully themed:** All tints, glows and focus rings come from theme tokens (e.g. `rgb(var(--accent-rgb) / 0.2)`), so nothing stays orange in Corona. Muted text meets WCAG AA contrast in both themes.
+
+### Reliability & Safety
+- **Calendar-day safe dates:** A bare date like `2026-10-16` is logged at 12:00 UTC, so it lands on the same day in Jira for any timezone from UTC-11 to UTC+11. Invalid dates are rejected instead of being logged as "now".
+- **No duplicate logging:** A fully imported CSV can't be resubmitted by accident. After a partial failure, **Keep Only Failed Rows** removes the rows that succeeded so you can fix and retry just the failures.
+- **Complete log history:** View Logs follows Jira search pagination (up to 1,000 issues) and warns you if results may be incomplete.
+- **Rate-limit aware:** Requests that hit Jira's rate limit (HTTP 429/503) are retried, honouring `Retry-After`.
+- **Local-only backend:** The API listens on `127.0.0.1` and only accepts browser requests from localhost. Set `HOST` / `PORT` to override. The frontend calls relative `/api` URLs through the Vite dev proxy (`BACKEND_PORT` if you change the port).
 
 ---
 
@@ -108,7 +118,7 @@ jira_logger/
 │
 ├── backend/                   # Node.js / Express Backend
 │   ├── index.js               # Express API endpoints & Jira proxy
-│   ├── app.test.js            # Jest test suite (21 unit/integration tests)
+│   ├── app.test.js            # Jest test suite (28 unit/integration tests)
 │   └── package.json           # Backend dependencies & scripts
 │
 └── frontend/                  # React / Vite Client Application
@@ -140,7 +150,7 @@ Run any of these commands from the root directory:
 | **Development** | `npm run dev` | Runs Backend (`node --watch`) + Frontend (Vite) simultaneously |
 | **Production Start** | `npm start` | Runs Backend (`node index.js`) + Frontend (Vite) |
 | **Install All** | `npm run install:all` | Installs root, backend, and frontend packages |
-| **Test** | `npm run test` | Runs backend Jest test suite (21 tests) |
+| **Test** | `npm run test` | Runs backend Jest test suite (28 tests) |
 | **Lint** | `npm run lint` | Runs frontend `oxlint` checker |
 | **Build** | `npm run build` | Compiles optimized frontend production bundle |
 
@@ -169,7 +179,7 @@ PASS ./app.test.js
     ✓ should strictly filter out teammates worklogs when onlyMyLogs is true
 
 Test Suites: 1 passed, 1 total
-Tests:       21 passed, 21 total
+Tests:       28 passed, 28 total
 ```
 
 ---

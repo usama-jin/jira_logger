@@ -8,9 +8,12 @@ import {
   UploadCloud, 
   Loader2,
   Clock,
-  Layers
+  Layers,
+  Calendar,
+  Check
 } from 'lucide-react';
-import { parseTimeToSeconds } from '../utils/timeUtils.js';
+import { parseTimeToSeconds, formatSecondsToHuman } from '../utils/timeUtils.js';
+import { DailyTimeSummary } from './DailyTimeSummary.jsx';
 import './ManualLogger.css';
 
 export function ManualLogger({ 
@@ -21,11 +24,14 @@ export function ManualLogger({
   onSelectDate, 
   onSubmit, 
   isUploading,
-  onExportCSV 
+  onExportCSV,
+  isSubmitted,
+  onResetSubmitted 
 }) {
   const getTodayString = () => new Date().toISOString().split('T')[0];
 
   const handleAddRow = () => {
+    if (isSubmitted && onResetSubmitted) onResetSubmitted();
     const lastRow = manualRows[manualRows.length - 1];
     const newDate = lastRow?.date || getTodayString();
 
@@ -42,6 +48,7 @@ export function ManualLogger({
   };
 
   const handleDuplicateRow = (index) => {
+    if (isSubmitted && onResetSubmitted) onResetSubmitted();
     const target = manualRows[index];
     const newRow = {
       ...target,
@@ -54,10 +61,12 @@ export function ManualLogger({
 
   const handleRemoveRow = (index) => {
     if (manualRows.length <= 1) return;
+    if (isSubmitted && onResetSubmitted) onResetSubmitted();
     setManualRows(manualRows.filter((_, i) => i !== index));
   };
 
   const handleUpdateRow = (index, field, value) => {
+    if (isSubmitted && onResetSubmitted) onResetSubmitted();
     const updated = [...manualRows];
     let sanitized = value;
 
@@ -73,7 +82,22 @@ export function ManualLogger({
     setManualRows(updated);
   };
 
+  const handleSetAllDatesToday = () => {
+    if (isSubmitted && onResetSubmitted) onResetSubmitted();
+    const today = getTodayString();
+    setManualRows(manualRows.map((r) => ({ ...r, date: today })));
+  };
+
   const handleClearAll = () => {
+    const hasEnteredData = manualRows.some(
+      (r) => (r.issue_id && r.issue_id.trim()) || 
+             (r.description && r.description.trim()) || 
+             ((r.time_spent && r.time_spent.trim()) && r.time_spent !== '1h' && r.time_spent !== '30m')
+    );
+    if (hasEnteredData) {
+      const confirmReset = window.confirm('Clear all entered worklogs? This will reset your current draft.');
+      if (!confirmReset) return;
+    }
     setManualRows([
       {
         id: Date.now().toString(),
@@ -84,6 +108,7 @@ export function ManualLogger({
       }
     ]);
     if (onSelectDate) onSelectDate(null);
+    if (onResetSubmitted) onResetSubmitted();
   };
 
   // Filter rows if user clicked a day card in DailyTimeSummary
@@ -96,7 +121,7 @@ export function ManualLogger({
 
   return (
     <div className="manual-container">
-      {/* Linear-style Action & Stats Header Toolbar */}
+      {/* Action & Stats Header Toolbar */}
       <div className="manual-toolbar">
         <div className="manual-toolbar-left">
           <button
@@ -106,6 +131,16 @@ export function ManualLogger({
           >
             <Plus size={14} />
             <span>Add Row</span>
+          </button>
+
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={handleSetAllDatesToday}
+            title="Set all rows to today's date"
+          >
+            <Calendar size={13} />
+            <span>All Today</span>
           </button>
 
           <button
@@ -140,26 +175,67 @@ export function ManualLogger({
             <span>Time: <strong>{dailySummary?.formattedGrandTotal || '0m'}</strong></span>
           </div>
 
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={onSubmit}
-            disabled={isUploading || manualRows.length === 0}
-          >
-            {isUploading ? (
-              <>
-                <Loader2 size={14} className="spinner" />
-                <span>Uploading...</span>
-              </>
-            ) : (
-              <>
-                <UploadCloud size={14} />
-                <span>Submit to Jira</span>
-              </>
-            )}
-          </button>
+          {isSubmitted ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <span 
+                className="btn-secondary" 
+                style={{ 
+                  color: 'var(--success-text)', 
+                  borderColor: 'var(--success-border)', 
+                  background: 'var(--success-subtle)', 
+                  cursor: 'default', 
+                  display: 'inline-flex', 
+                  alignItems: 'center', 
+                  gap: '5px' 
+                }}
+              >
+                <Check size={14} />
+                <span>Uploaded ✓</span>
+              </span>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => {
+                  handleClearAll();
+                  if (onResetSubmitted) onResetSubmitted();
+                }}
+                title="Clear current rows and start a fresh batch"
+              >
+                <Plus size={13} />
+                <span>New Batch</span>
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={onSubmit}
+              disabled={isUploading || manualRows.length === 0}
+            >
+              {isUploading ? (
+                <>
+                  <Loader2 size={14} className="spinner" />
+                  <span>Uploading...</span>
+                </>
+              ) : (
+                <>
+                  <UploadCloud size={14} />
+                  <span>Submit to Jira</span>
+                </>
+              )}
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Daily Time Summary Strip */}
+      {dailySummary?.byDate?.length > 0 && (
+        <DailyTimeSummary
+          dailySummary={dailySummary}
+          selectedDate={selectedDate}
+          onSelectDate={onSelectDate}
+        />
+      )}
 
       {/* Manual Rows Spreadsheet Table */}
       <div className="manual-table-container">
@@ -167,9 +243,9 @@ export function ManualLogger({
           <thead>
             <tr>
               <th style={{ width: '40px', textAlign: 'center' }}>#</th>
-              <th style={{ width: '150px' }}>Date</th>
-              <th style={{ width: '170px' }}>Issue Key</th>
-              <th style={{ width: '130px' }}>Time Spent</th>
+              <th style={{ width: '145px' }}>Date</th>
+              <th style={{ width: '160px' }}>Issue Key</th>
+              <th style={{ width: '170px' }}>Time Spent</th>
               <th>Work Description / Comment</th>
               <th style={{ width: '80px', textAlign: 'right' }}>Actions</th>
             </tr>
@@ -203,29 +279,56 @@ export function ManualLogger({
                       placeholder="e.g. HIFDHPRO-1031"
                       value={row.issue_id || ''}
                       onChange={(e) => handleUpdateRow(idx, 'issue_id', e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          const nextInput = e.target.closest('tr')?.querySelector('input[placeholder*="1h"]');
+                          if (nextInput) nextInput.focus();
+                        }
+                      }}
                       required
                     />
                   </td>
 
                   <td>
-                    <input
-                      type="text"
-                      className={`manual-cell-input mono ${isInvalidTime ? 'invalid' : ''}`}
-                      placeholder="1h 30m, 45m"
-                      value={row.time_spent || ''}
-                      onChange={(e) => handleUpdateRow(idx, 'time_spent', e.target.value)}
-                      required
-                      title={isInvalidTime ? 'Invalid format. Use 1h 30m, 45m, or 1.5h' : ''}
-                    />
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                      <input
+                        type="text"
+                        className={`manual-cell-input mono ${isInvalidTime ? 'invalid' : ''}`}
+                        placeholder="1h 30m, 45m"
+                        value={row.time_spent || ''}
+                        onChange={(e) => handleUpdateRow(idx, 'time_spent', e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            const descInput = e.target.closest('tr')?.querySelector('input[placeholder*="What did you work on"]');
+                            if (descInput) descInput.focus();
+                          }
+                        }}
+                        required
+                        title={isInvalidTime ? 'Invalid format. Use 1h 30m, 45m, or 1.5h' : ''}
+                      />
+                      {hasTime && !isInvalidTime && (
+                        <span className="time-tag" style={{ fontSize: 'var(--font-size-xs)', flexShrink: 0 }}>
+                          {formatSecondsToHuman(parsedSeconds)}
+                        </span>
+                      )}
+                    </div>
                   </td>
 
                   <td>
                     <input
                       type="text"
                       className="manual-cell-input"
-                      placeholder="What did you work on? (Optional)"
+                      placeholder="What did you work on? (Press Enter for next row)"
                       value={row.description || ''}
                       onChange={(e) => handleUpdateRow(idx, 'description', e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddRow();
+                        }
+                      }}
                     />
                   </td>
 
@@ -237,7 +340,7 @@ export function ManualLogger({
                         onClick={() => handleDuplicateRow(idx)}
                         title="Duplicate this row"
                       >
-                        <Copy size={12} />
+                        <Copy size={13} />
                       </button>
 
                       <button
@@ -247,7 +350,7 @@ export function ManualLogger({
                         disabled={manualRows.length <= 1}
                         title={manualRows.length <= 1 ? 'At least one row required' : 'Remove row'}
                       >
-                        <Trash2 size={12} />
+                        <Trash2 size={13} />
                       </button>
                     </div>
                   </td>
@@ -258,7 +361,7 @@ export function ManualLogger({
           <tfoot>
             <tr>
               <td colSpan="3">
-                <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>
+                <span style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-sm)' }}>
                   Tip: Use standard Jira durations like <code>1h 30m</code>, <code>45m</code>, or <code>2h</code>.
                 </span>
               </td>
@@ -268,7 +371,7 @@ export function ManualLogger({
                 </span>
               </td>
               <td colSpan="2" style={{ textAlign: 'right' }}>
-                <span style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
+                <span style={{ color: 'var(--text-secondary)', fontSize: 'var(--font-size-sm)' }}>
                   {manualRows.length} worklog {manualRows.length === 1 ? 'row' : 'rows'} ready
                 </span>
               </td>
@@ -288,24 +391,55 @@ export function ManualLogger({
           <span>Add another row</span>
         </button>
 
-        <button
-          type="button"
-          className="btn-primary"
-          onClick={onSubmit}
-          disabled={isUploading || manualRows.length === 0}
-        >
-          {isUploading ? (
-            <>
-              <Loader2 size={14} className="spinner" />
-              <span>Uploading to Jira...</span>
-            </>
-          ) : (
-            <>
-              <UploadCloud size={14} />
-              <span>Upload {manualRows.length} Worklogs to Jira</span>
-            </>
-          )}
-        </button>
+        {isSubmitted ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <span 
+              className="btn-secondary" 
+              style={{ 
+                color: 'var(--success-text)', 
+                borderColor: 'var(--success-border)', 
+                background: 'var(--success-subtle)', 
+                cursor: 'default', 
+                display: 'inline-flex', 
+                alignItems: 'center', 
+                gap: '5px' 
+              }}
+            >
+              <Check size={14} />
+              <span>All Logged to Jira ✓</span>
+            </span>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => {
+                handleClearAll();
+                if (onResetSubmitted) onResetSubmitted();
+              }}
+            >
+              <Plus size={13} />
+              <span>Start New Batch</span>
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={onSubmit}
+            disabled={isUploading || manualRows.length === 0}
+          >
+            {isUploading ? (
+              <>
+                <Loader2 size={14} className="spinner" />
+                <span>Uploading to Jira...</span>
+              </>
+            ) : (
+              <>
+                <UploadCloud size={14} />
+                <span>Upload {manualRows.length} Worklogs to Jira</span>
+              </>
+            )}
+          </button>
+        )}
       </div>
     </div>
   );

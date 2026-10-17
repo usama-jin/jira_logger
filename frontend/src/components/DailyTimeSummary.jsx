@@ -36,7 +36,7 @@ export function DailyTimeSummary({
       <div className="daily-summary-header">
         <div>
           <h3>
-            <Clock size={20} color="var(--accent-primary)" />
+            <Clock size={20} color="var(--accent)" />
             Total Time for Each Day
           </h3>
           <span className="subtitle">
@@ -100,6 +100,9 @@ export function DailyTimeSummary({
       <div className="daily-cards-grid">
         {byDate.map((day) => {
           const isSelected = selectedDate === day.rawDate;
+          const workdaySeconds = 8 * 3600;
+          const workdayPercent = Math.min(100, Math.round(((day.totalSeconds || 0) / workdaySeconds) * 100));
+          const isWorkdayMet = (day.totalSeconds || 0) >= workdaySeconds;
 
           return (
             <div
@@ -111,7 +114,7 @@ export function DailyTimeSummary({
               <div className="daily-card-top">
                 <div className="daily-date-info">
                   <span className="daily-display-date">
-                    <Calendar size={14} color="#818cf8" />
+                    <Calendar size={14} color="var(--accent)" />
                     {day.displayDate}
                   </span>
                   {day.displayDate !== day.rawDate && (
@@ -124,17 +127,23 @@ export function DailyTimeSummary({
                 </div>
               </div>
 
-              {/* Progress bar showing portion of total time */}
+              {/* Progress bar showing portion of standard 8h workday target */}
               <div className="daily-progress-container">
                 <div className="daily-progress-bar">
                   <div
                     className="daily-progress-fill"
-                    style={{ width: `${Math.max(5, day.percentage)}%` }}
+                    style={{ 
+                      width: `${Math.max(4, workdayPercent)}%`,
+                      backgroundColor: isWorkdayMet ? 'var(--success)' : 'var(--accent)'
+                    }}
                   />
                 </div>
-                <span className="daily-progress-label">
-                  {day.decimalHours}
-                </span>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 'var(--font-size-xs)', color: 'var(--text-muted)' }}>
+                  <span>{day.decimalHours}</span>
+                  <span className={`workday-badge ${isWorkdayMet ? 'met' : ''}`}>
+                    {isWorkdayMet ? '✓ 8h Met' : `${workdayPercent}% of 8h`}
+                  </span>
+                </div>
               </div>
 
               {/* Footer info: entries and issues */}

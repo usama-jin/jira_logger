@@ -1,12 +1,12 @@
 /* ==========================================================================
-   TICKET TIME SUMMARY (LINEAR DENSITY)
+   TICKET TIME SUMMARY (ELEGENT DASHBOARD COMPONENT)
    ========================================================================== */
 
 .ticket-summary-section {
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
-  margin-bottom: 1.25rem;
+  gap: 0.95rem;
+  margin-bottom: 1.5rem;
 }
 
 .ticket-summary-header {
@@ -19,46 +19,54 @@
 
 .ticket-summary-header h3 {
   margin: 0;
-  font-size: 0.95rem;
-  font-weight: 600;
+  font-family: var(--font-heading);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
   color: var(--text-primary);
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.5rem;
 }
 
 .ticket-summary-header .subtitle {
-  color: var(--text-muted);
-  font-size: 0.78rem;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
 }
 
 /* Tickets Cards Grid */
 .ticket-cards-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 0.65rem;
+  gap: 0.75rem;
+  align-items: start; /* Prevents non-expanded cards in the same row from stretching to match expanded card height */
 }
 
 .ticket-card {
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  padding: 0.75rem 0.85rem;
+  padding: 0.95rem 1.15rem;
   cursor: pointer;
-  transition: all 0.15s ease;
+  box-shadow: var(--shadow-sm);
+  transition: all 0.18s ease;
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.55rem;
+  height: fit-content;
+  align-self: start;
 }
 
 .ticket-card:hover {
   background: var(--bg-surface-hover);
-  border-color: var(--border-strong);
+  border-color: var(--accent-border);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(5, 15, 36, 0.06);
 }
 
 .ticket-card.active {
   border-color: var(--accent);
-  background: var(--accent-subtle);
+  background: var(--bg-surface-active);
+  box-shadow: 0 4px 14px rgba(255, 142, 41, 0.2);
 }
 
 .ticket-card.expanded {
@@ -75,17 +83,17 @@
 .ticket-key-wrapper {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.4rem;
 }
 
 .ticket-key-badge {
   font-family: var(--font-mono);
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: #c7d2fe;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--accent-text);
   background: var(--accent-subtle);
   border: 1px solid var(--accent-border);
-  padding: 0.1rem 0.45rem;
+  padding: 0.18rem 0.55rem;
   border-radius: var(--radius-sm);
   letter-spacing: 0.02em;
 }
@@ -94,31 +102,32 @@
   color: var(--text-muted);
   display: inline-flex;
   align-items: center;
-  padding: 0.15rem;
+  padding: 0.18rem;
   border-radius: var(--radius-sm);
   transition: all 0.15s ease;
 }
 
 .ticket-jira-link:hover {
-  color: #a5b4fc;
+  color: var(--accent);
+  background: var(--accent-subtle);
 }
 
 .ticket-time-badge {
   font-family: var(--font-mono);
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
   color: var(--text-primary);
-  background: var(--bg-surface-elevated);
+  background: var(--bg-surface-hover);
   border: 1px solid var(--border);
-  padding: 0.1rem 0.45rem;
+  padding: 0.18rem 0.55rem;
   border-radius: var(--radius-sm);
 }
 
 .ticket-summary-title {
-  font-size: 0.82rem;
-  font-weight: 500;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
   color: var(--text-primary);
-  line-height: 1.35;
+  line-height: var(--line-height-snug);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -133,22 +142,22 @@
 
 .ticket-progress-bar {
   flex: 1;
-  height: 4px;
-  background: var(--bg-input);
-  border-radius: 2px;
+  height: 6px;
+  background: var(--border);
+  border-radius: 4px;
   overflow: hidden;
 }
 
 .ticket-progress-fill {
   height: 100%;
-  background: var(--accent);
-  border-radius: 2px;
+  background: var(--accent-gradient);
+  border-radius: 4px;
   transition: width 0.3s ease;
 }
 
 .ticket-progress-label {
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
   color: var(--text-muted);
 }
 
@@ -157,114 +166,215 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.35rem;
-  padding-top: 0.35rem;
+  gap: 0.4rem;
+  padding-top: 0.45rem;
   border-top: 1px solid var(--border-subtle);
 }
 
 .ticket-meta-chips {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.4rem;
   flex-wrap: wrap;
 }
 
 .ticket-meta-chip {
-  font-size: 0.72rem;
-  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.3rem;
 }
 
-.ticket-expand-btn {
-  background: var(--bg-surface-elevated);
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
-  padding: 0.15rem 0.45rem;
+/* View Logs Popup Button on Card */
+.ticket-view-logs-btn {
+  background: var(--accent-subtle);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-text);
+  padding: 0.28rem 0.65rem;
   border-radius: var(--radius-sm);
-  font-size: 0.72rem;
-  font-weight: 500;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.35rem;
   transition: all 0.15s ease;
+  white-space: nowrap;
 }
 
-.ticket-expand-btn:hover {
-  background: var(--bg-surface-hover);
-  color: var(--text-primary);
-  border-color: var(--border-strong);
+.ticket-view-logs-btn:hover {
+  background: #FFE8D1;
+  border-color: var(--accent);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(255, 142, 41, 0.2);
 }
 
-/* Expanded Logs Accordion Panel */
-.ticket-logs-panel {
-  margin-top: 0.35rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--border-subtle);
+/* ==========================================================================
+   Popup Modal with Frosted Glass Background Blur
+   ========================================================================== */
+
+.ticket-modal-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 100000;
+  background: rgba(5, 15, 36, 0.55);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  box-sizing: border-box;
+  animation: modalBackdropFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes modalBackdropFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.ticket-modal-dialog {
+  position: relative;
+  z-index: 100001;
+  background: var(--bg-surface, #FFFFFF);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: var(--radius-lg, 16px);
+  box-shadow: 0 25px 50px -12px rgba(5, 15, 36, 0.28), 0 0 0 1px rgba(255, 142, 41, 0.08);
+  width: 100%;
+  max-width: 660px;
+  max-height: 88vh;
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  overflow: hidden;
+  animation: modalDialogSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-.ticket-logs-header {
+@keyframes modalDialogSlideUp {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* Modal Header */
+.ticket-modal-header {
+  padding: 1.25rem 1.5rem 1rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  background: var(--bg-surface-hover);
+}
+
+.ticket-modal-top-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 0.2rem;
+  gap: 0.75rem;
 }
 
-.ticket-logs-title {
-  font-size: 0.72rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-muted);
-}
-
-.ticket-filter-btn {
-  background: transparent;
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
-  padding: 0.15rem 0.45rem;
-  border-radius: var(--radius-sm);
-  font-size: 0.72rem;
-  cursor: pointer;
-  display: inline-flex;
+.ticket-modal-badges {
+  display: flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.ticket-modal-close-icon {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+
+.ticket-modal-close-icon:hover {
+  background: var(--bg-surface-active);
+  color: var(--text-primary);
+  border-color: var(--border);
+}
+
+.ticket-modal-title {
+  font-family: var(--font-heading);
+  font-size: 1.15rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+  line-height: var(--line-height-snug);
+  margin: 0;
+}
+
+.ticket-modal-meta-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding-top: 0.25rem;
+}
+
+/* Modal Body */
+.ticket-modal-body {
+  padding: 1.25rem 1.5rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-height: calc(88vh - 210px);
+}
+
+.ticket-modal-body-title {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ticket-modal-logs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.ticket-modal-log-item {
+  background: var(--bg-surface-hover);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 0.85rem 1.05rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
   transition: all 0.15s ease;
 }
 
-.ticket-filter-btn:hover {
-  background: var(--bg-surface-elevated);
-  color: var(--text-primary);
-  border-color: var(--border-strong);
-}
-
-.ticket-filter-btn.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #ffffff;
-}
-
-.ticket-logs-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  max-height: 220px;
-  overflow-y: auto;
-}
-
-.ticket-log-item {
-  background: var(--bg-input);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  padding: 0.45rem 0.6rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+.ticket-modal-log-item:hover {
+  border-color: var(--accent-border);
+  background: var(--bg-surface-active);
+  box-shadow: 0 2px 8px rgba(5, 15, 36, 0.04);
 }
 
 .ticket-log-top {
@@ -277,20 +387,20 @@
 .ticket-log-date {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
-  font-size: 0.76rem;
+  gap: 0.35rem;
+  font-size: var(--font-size-sm);
   color: var(--text-secondary);
 }
 
 .ticket-log-time {
   font-family: var(--font-mono);
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: #a5b4fc;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--accent-text);
 }
 
 .ticket-log-time-sec {
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
   color: var(--text-muted);
   font-weight: normal;
   margin-left: 0.25rem;
@@ -299,13 +409,77 @@
 .ticket-log-author {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
-  font-size: 0.72rem;
+  gap: 0.35rem;
+  font-size: var(--font-size-sm);
   color: var(--text-muted);
 }
 
 .ticket-log-comment {
-  font-size: 0.78rem;
+  font-size: var(--font-size-base);
   color: var(--text-primary);
-  line-height: 1.35;
+  line-height: var(--line-height-normal);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 0.55rem 0.75rem;
+  margin-top: 0.15rem;
+}
+
+/* Modal Footer */
+.ticket-modal-footer {
+  padding: 0.95rem 1.5rem;
+  border-top: 1px solid var(--border);
+  background: var(--bg-surface-hover);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.modal-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  padding: 0.45rem 0.85rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.modal-filter-btn:hover {
+  border-color: var(--accent-border);
+  background: var(--bg-surface-hover);
+  color: var(--accent-text);
+}
+
+.modal-filter-btn.active {
+  background: var(--accent-subtle);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.modal-close-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.45rem 1.1rem;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  border-radius: var(--radius-sm);
+  background: var(--border-strong);
+  color: var(--text-primary);
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.modal-close-btn-secondary:hover {
+  background: var(--text-muted);
+  color: var(--bg-surface);
 }

@@ -65,10 +65,11 @@ async function processWorklogs(rows, { jiraUrl, jiraEmail, jiraToken }) {
 
     for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
-        const date = row.date?.trim();
-        const description = row.description?.trim();
-        const time_spent = row.time_spent?.trim();
-        const issue_id = row.issue_id?.trim();
+        // Support common CSV header variations gracefully
+        const date = (row.date || row.Date || row.work_date || row['work date'] || row['Work Date'] || '')?.trim();
+        const description = (row.description || row.Description || row.comment || row.Comment || row.summary || row.Summary || '')?.trim();
+        const time_spent = (row.time_spent || row['time_spent'] || row['time spent'] || row['Time Spent'] || row.timeSpent || row.duration || row.Duration || row.hours || row.Hours || '')?.trim();
+        const issue_id = (row.issue_id || row['issue_id'] || row['issue key'] || row['Issue Key'] || row['issue_key'] || row['Issue ID'] || row['issue id'] || row.issueId || row.key || row.Key || '')?.trim();
 
         if (!issue_id || !time_spent) {
             errors.push({ row: i + 1, issue_id: issue_id || 'N/A', error: 'Missing issue_id or time_spent' });

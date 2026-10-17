@@ -1,15 +1,16 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   Clock, 
   Tag, 
   BarChart2, 
   X, 
   Layers, 
-  ChevronDown, 
-  ChevronUp, 
   ExternalLink, 
   User, 
   Calendar,
+  Eye,
+  Check,
   Filter
 } from 'lucide-react';
 import './TicketTimeSummary.css';
@@ -21,7 +22,27 @@ export function TicketTimeSummary({
   jiraUrl,
   onlyMyLogs = true
 }) {
-  const [expandedTickets, setExpandedTickets] = useState({});
+  // Modal state: holds the issueKey of the ticket currently viewed in the popup modal
+  const [modalTicketKey, setModalTicketKey] = useState(null);
+
+  // Lock body scroll and register Escape key to close modal
+  useEffect(() => {
+    if (!modalTicketKey) return;
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setModalTicketKey(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [modalTicketKey]);
 
   if (!ticketSummary || !ticketSummary.byTicket || ticketSummary.byTicket.length === 0) {
     return null;
@@ -37,27 +58,18 @@ export function TicketTimeSummary({
   } = ticketSummary;
 
   const baseUrl = (jiraUrl || '').replace(/\/+$/, '');
-
-  const toggleExpand = (issueKey, e) => {
-    e.stopPropagation();
-    setExpandedTickets((prev) => ({
-      ...prev,
-      [issueKey]: !prev[issueKey]
-    }));
-  };
+  const activeModalTicket = modalTicketKey 
+    ? byTicket.find((t) => t.issueKey === modalTicketKey) 
+    : null;
 
   const handleCardClick = (issueKey) => {
-    // If ticket is clicked, toggle both selection and expand state
-    const willSelect = selectedTicket !== issueKey;
-    onSelectTicket(willSelect ? issueKey : null);
-    
-    // Auto-expand when selecting
-    if (willSelect) {
-      setExpandedTickets((prev) => ({
-        ...prev,
-        [issueKey]: true
-      }));
-    }
+    setModalTicketKey(issueKey);
+    onSelectTicket(issueKey);
+  };
+
+  const handleOpenModal = (issueKey, e) => {
+    e.stopPropagation();
+    setModalTicketKey(issueKey);
   };
 
   return (
@@ -65,7 +77,7 @@ export function TicketTimeSummary({
       <div className="ticket-summary-header">
         <div>
           <h3>
-            <Tag size={20} color="var(--accent-primary)" />
+            <Tag size={20} color="var(--accent)" />
             Total Time by Ticket
           </h3>
           <span className="subtitle">
@@ -113,7 +125,7 @@ export function TicketTimeSummary({
             <BarChart2 size={13} />
             Top Ticket
           </span>
-          <span className="kpi-value" style={{ fontSize: '1.15rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={topTicket?.issueKey}>
+          <span className="kpi-value" style={{ fontSize: '1.25rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={topTicket?.issueKey}>
             {topTicket ? topTicket.issueKey : '—'}
           </span>
           <span className="kpi-subtext">
@@ -135,13 +147,13 @@ export function TicketTimeSummary({
       <div className="ticket-cards-grid">
         {byTicket.map((ticket) => {
           const isSelected = selectedTicket === ticket.issueKey;
-          const isExpanded = Boolean(expandedTickets[ticket.issueKey] || isSelected);
 
           return (
             <div
               key={ticket.issueKey}
-              className={`ticket-card ${isSelected ? 'active' : ''} ${isExpanded ? 'expanded' : ''}`}
+              className={`ticket-card ${isSelected ? 'active' : ''}`}
               onClick={() => handleCardClick(ticket.issueKey)}
+              title={`Click to ${isSelected ? 'clear filter' : 'filter table by ' + ticket.issueKey}`}
             >
               <div className="ticket-card-top">
                 <div className="ticket-key-wrapper">
@@ -188,7 +200,7 @@ export function TicketTimeSummary({
                 </span>
               </div>
 
-              {/* Metadata chips */}
+              {/* Metadata chips & View Logs popup button */}
               <div className="ticket-meta-row">
                 <div className="ticket-meta-chips">
                   <span className="ticket-meta-chip">
@@ -211,73 +223,183 @@ export function TicketTimeSummary({
                   )}
                 </div>
 
-                {/* Expand / Collapse Button */}
+                {/* View Logs Button -> Opens popup modal with background blur */}
                 <button
                   type="button"
-                  className="ticket-expand-btn"
-                  onClick={(e) => toggleExpand(ticket.issueKey, e)}
-                  title={isExpanded ? 'Collapse logs' : 'Expand all logs for this ticket'}
+                  className="ticket-view-logs-btn"
+                  onClick={(e) => handleOpenModal(ticket.issueKey, e)}
+                  title={`View all logs for ${ticket.issueKey} in popup`}
                 >
-                  <span>{isExpanded ? 'Hide Logs' : 'View Logs'}</span>
-                  {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                  <Eye size={12} />
+                  <span>View Logs</span>
                 </button>
               </div>
-
-              {/* Expanded Worklogs Accordion Panel: Shows only current user's logs when onlyMyLogs is active */}
-              {isExpanded && (
-                <div className="ticket-logs-panel" onClick={(e) => e.stopPropagation()}>
-                  <div className="ticket-logs-header">
-                    <span className="ticket-logs-title">
-                      {onlyMyLogs ? 'My Logs for' : 'All Logs for'} {ticket.issueKey} ({ticket.logs.length})
-                    </span>
-                    <button
-                      type="button"
-                      className={`ticket-filter-btn ${isSelected ? 'active' : ''}`}
-                      onClick={() => onSelectTicket(isSelected ? null : ticket.issueKey)}
-                    >
-                      <Filter size={11} />
-                      <span>{isSelected ? 'Clear Filter' : 'Filter Main Table'}</span>
-                    </button>
-                  </div>
-
-                  <div className="ticket-logs-list">
-                    {ticket.logs.map((log, idx) => (
-                      <div key={log.id || idx} className="ticket-log-item">
-                        <div className="ticket-log-top">
-                          <div className="ticket-log-date">
-                            <Calendar size={12} color="#818cf8" />
-                            <span>{log.date || 'Unspecified'}</span>
-                          </div>
-
-                          <div className="ticket-log-time">
-                            {log.timeSpent}
-                            <span className="ticket-log-time-sec">({log.decimalHours})</span>
-                          </div>
-                        </div>
-
-                        {/* Author info */}
-                        <div className="ticket-log-author">
-                          <User size={11} color="#94a3b8" />
-                          <span>{log.author?.displayName || log.author?.emailAddress || 'User'}</span>
-                        </div>
-
-                        {/* Comment */}
-                        <div className="ticket-log-comment">
-                          {log.comment ? (
-                            <span>{log.comment}</span>
-                          ) : (
-                            <em style={{ color: '#64748b' }}>No description provided</em>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
             </div>
           );
         })}
       </div>
+
+      {/* Popup Modal with Frosted Glass Background Blur (rendered directly to body via portal) */}
+      {activeModalTicket && typeof document !== 'undefined' && createPortal(
+        <div 
+          className="ticket-modal-backdrop" 
+          onClick={() => setModalTicketKey(null)}
+          role="presentation"
+        >
+          <div 
+            className="ticket-modal-dialog" 
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ticket-modal-title"
+          >
+            {/* Modal Header */}
+            <div className="ticket-modal-header">
+              <div className="ticket-modal-top-row">
+                <div className="ticket-modal-badges">
+                  <span className="ticket-key-badge">
+                    {activeModalTicket.issueKey}
+                  </span>
+
+                  {baseUrl && activeModalTicket.issueKey !== 'UNASSIGNED' && (
+                    <a
+                      href={`${baseUrl}/browse/${encodeURIComponent(activeModalTicket.issueKey)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="ticket-jira-link"
+                      title="Open ticket in Jira (opens new tab)"
+                    >
+                      <ExternalLink size={12} />
+                      <span style={{ fontSize: 'var(--font-size-xs)', marginLeft: '0.2rem' }}>Jira</span>
+                    </a>
+                  )}
+
+                  <span className="ticket-time-badge">
+                    <Clock size={12} color="var(--accent)" style={{ marginRight: '0.25rem', verticalAlign: 'middle' }} />
+                    {activeModalTicket.formattedTime} ({activeModalTicket.decimalHours})
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  className="ticket-modal-close-icon"
+                  onClick={() => setModalTicketKey(null)}
+                  title="Close (Esc)"
+                  aria-label="Close modal"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              {activeModalTicket.issueSummary && (
+                <h4 id="ticket-modal-title" className="ticket-modal-title">
+                  {activeModalTicket.issueSummary}
+                </h4>
+              )}
+
+              <div className="ticket-modal-meta-strip">
+                <div className="ticket-progress-container" style={{ flex: 1, maxWidth: '280px' }}>
+                  <div className="ticket-progress-bar">
+                    <div
+                      className="ticket-progress-fill"
+                      style={{ width: `${Math.max(5, activeModalTicket.percentage)}%` }}
+                    />
+                  </div>
+                  <span className="ticket-progress-label">
+                    {activeModalTicket.percentage}% of tracked time
+                  </span>
+                </div>
+
+                <div className="ticket-meta-chips">
+                  <span className="ticket-meta-chip">
+                    <Layers size={11} />
+                    {activeModalTicket.entriesCount} {activeModalTicket.entriesCount === 1 ? 'log' : 'logs'}
+                  </span>
+                  <span className="ticket-meta-chip">
+                    <User size={11} />
+                    {onlyMyLogs ? 'My Logs' : `${activeModalTicket.authors.length} authors`}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Body: Scrollable Worklogs List */}
+            <div className="ticket-modal-body">
+              <div className="ticket-modal-body-title">
+                <span>
+                  {onlyMyLogs ? 'My Logged Entries' : 'All Logged Entries'} ({activeModalTicket.logs.length})
+                </span>
+                <span style={{ textTransform: 'none', color: 'var(--text-muted)' }}>
+                  Total: {activeModalTicket.formattedTime}
+                </span>
+              </div>
+
+              <div className="ticket-modal-logs-list">
+                {activeModalTicket.logs.map((log, idx) => (
+                  <div key={log.id || idx} className="ticket-modal-log-item">
+                    <div className="ticket-log-top">
+                      <div className="ticket-log-date">
+                        <Calendar size={13} color="var(--accent)" />
+                        <strong>{log.date || 'Unspecified'}</strong>
+                      </div>
+
+                      <div className="ticket-log-time">
+                        {log.timeSpent}
+                        <span className="ticket-log-time-sec">({log.decimalHours})</span>
+                      </div>
+                    </div>
+
+                    <div className="ticket-log-author">
+                      <User size={12} color="var(--text-muted)" />
+                      <span>{log.author?.displayName || log.author?.emailAddress || 'User'}</span>
+                    </div>
+
+                    <div className="ticket-log-comment">
+                      {log.comment ? (
+                        <span>{log.comment}</span>
+                      ) : (
+                        <em style={{ color: 'var(--text-muted)' }}>No description provided</em>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="ticket-modal-footer">
+              <button
+                type="button"
+                className={`modal-filter-btn ${selectedTicket === activeModalTicket.issueKey ? 'active' : ''}`}
+                onClick={() => {
+                  onSelectTicket(selectedTicket === activeModalTicket.issueKey ? null : activeModalTicket.issueKey);
+                }}
+              >
+                {selectedTicket === activeModalTicket.issueKey ? (
+                  <>
+                    <Check size={14} color="var(--accent)" />
+                    <span>Filtering Table Below</span>
+                  </>
+                ) : (
+                  <>
+                    <Filter size={14} />
+                    <span>Filter Table by this Ticket</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                className="modal-close-btn-secondary"
+                onClick={() => setModalTicketKey(null)}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }

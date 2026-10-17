@@ -6,7 +6,6 @@ import {
   RefreshCw, 
   ExternalLink, 
   User, 
-  Filter, 
   X,
   CalendarDays,
   Tag,
@@ -248,7 +247,7 @@ export function WorklogViewer({
           {/* Issue Key Filter (Optional) */}
           <div className="filter-input-col">
             <label htmlFor="issueKey">
-              <Filter size={12} />
+              <Tag size={12} />
               Issue Key (Opt)
             </label>
             <input
@@ -335,7 +334,9 @@ export function WorklogViewer({
               checked={onlyMyLogs}
               onChange={(e) => setOnlyMyLogs(e.target.checked)}
             />
-            <span>Only my worklogs (currentUser)</span>
+            <span>
+              Only my worklogs ({currentUser?.displayName || currentUser?.name || currentUser?.emailAddress || 'Current User'})
+            </span>
           </label>
         </div>
       </form>
@@ -465,12 +466,12 @@ export function WorklogViewer({
                   Worklog Entries ({filteredWorklogs.length} of {scopedWorklogs.length})
                 </span>
                 {selectedTicket && (
-                  <span style={{ fontSize: '0.78rem', color: '#a5b4fc', fontWeight: 'normal' }}>
+                  <span style={{ fontSize: 'var(--font-size-sm)', color: 'var(--accent-text)', fontWeight: 'normal' }}>
                     · Ticket: {selectedTicket}
                   </span>
                 )}
                 {selectedDate && (
-                  <span style={{ fontSize: '0.78rem', color: '#818cf8', fontWeight: 'normal' }}>
+                  <span style={{ fontSize: 'var(--font-size-sm)', color: 'var(--accent-text)', fontWeight: 'normal' }}>
                     · Date: {selectedDate}
                   </span>
                 )}
@@ -499,11 +500,11 @@ export function WorklogViewer({
                 <button
                   type="button"
                   className="btn-secondary"
-                  style={{ height: '30px', padding: '0 0.65rem', fontSize: '0.78rem' }}
+                  style={{ height: '34px', padding: '0 0.85rem', fontSize: 'var(--font-size-base)' }}
                   onClick={onExportCSV}
                   title="Export these fetched worklogs to a CSV file"
                 >
-                  <Download size={13} />
+                  <Download size={14} />
                   <span>Export CSV</span>
                 </button>
               </div>
@@ -527,7 +528,7 @@ export function WorklogViewer({
                   return (
                     <tr key={wl.id || idx}>
                       <td>
-                        <span style={{ fontWeight: 500, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)', fontSize: '0.8rem' }}>
+                        <span style={{ fontWeight: 500, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)', fontSize: 'var(--font-size-base)' }}>
                           {wl.date || '—'}
                         </span>
                       </td>
@@ -569,12 +570,12 @@ export function WorklogViewer({
                       </td>
                       <td>
                         <div className="author-cell">
-                          <User size={12} color="var(--text-muted)" />
+                          <User size={13} color="var(--text-muted)" />
                           <span>{wl.author?.displayName || wl.author?.emailAddress || 'User'}</span>
                         </div>
                       </td>
                       <td>
-                        <span style={{ color: 'var(--text-primary)', fontSize: '0.82rem' }}>
+                        <span style={{ color: 'var(--text-primary)', fontSize: 'var(--font-size-base)' }}>
                           {wl.comment || <em style={{ color: 'var(--text-muted)' }}>No description</em>}
                         </span>
                       </td>
@@ -596,15 +597,15 @@ export function WorklogViewer({
                     </span>
                   </td>
                   <td>
-                    <span className="time-tag" style={{ color: '#a5b4fc', borderColor: 'var(--accent-border)' }}>
+                    <span className="time-tag" style={{ color: 'var(--accent-text)', borderColor: 'var(--accent-border)' }}>
                       {formatSecondsToHuman(filteredTotalSeconds)}
                     </span>
-                    <span style={{ color: 'var(--text-muted)', fontSize: '0.74rem', marginLeft: '6px' }}>
+                    <span style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-sm)', marginLeft: '6px' }}>
                       ({formatSecondsToDecimalHours(filteredTotalSeconds)})
                     </span>
                   </td>
                   <td colSpan="2" style={{ textAlign: 'right' }}>
-                    <span style={{ color: 'var(--text-secondary)', fontSize: '0.78rem' }}>
+                    <span style={{ color: 'var(--text-secondary)', fontSize: 'var(--font-size-sm)' }}>
                       {filteredWorklogs.length} worklog {filteredWorklogs.length === 1 ? 'entry' : 'entries'}
                     </span>
                   </td>
@@ -618,12 +619,47 @@ export function WorklogViewer({
       {/* Empty State when fetch completed with 0 results */}
       {fetchedWorklogs && fetchedWorklogs.length === 0 && (
         <div className="empty-results-box">
-          <Calendar size={36} color="var(--accent-primary)" style={{ margin: '0 auto' }} />
+          <Calendar size={36} color="var(--accent)" style={{ margin: '0 auto' }} />
           <h4>No Worklogs Found</h4>
           <p>
             No worklogs were recorded between <strong>{startDate}</strong> and <strong>{endDate}</strong>
             {issueKey ? ` for issue ${issueKey}` : ''}.
           </p>
+        </div>
+      )}
+
+      {/* Initial Guidance State before any fetch is initiated */}
+      {!fetchedWorklogs && !isFetching && (
+        <div className="empty-results-box" style={{ padding: '3rem 1.5rem', textAlign: 'center' }}>
+          <div style={{ 
+            width: '48px', 
+            height: '48px', 
+            borderRadius: '50%', 
+            background: 'var(--bg-elevated)', 
+            border: '1px solid var(--border-subtle)', 
+            display: 'flex', 
+            alignItems: 'center', 
+            justifyContent: 'center', 
+            margin: '0 auto 1rem auto',
+            color: 'var(--accent)'
+          }}>
+            <CalendarDays size={24} />
+          </div>
+          <h4 style={{ fontSize: 'var(--font-size-lg)', fontWeight: 600, color: 'var(--text-primary)', margin: '0 0 0.5rem 0' }}>
+            Ready to Inspect Worklogs
+          </h4>
+          <p style={{ maxWidth: '420px', margin: '0 auto 1.25rem auto', color: 'var(--text-muted)', fontSize: 'var(--font-size-base)', lineHeight: 1.5 }}>
+            Pick a date preset or custom range above and click <strong>Fetch Logs</strong> to browse, audit, and analyze your Jira worklogs by day or ticket.
+          </p>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={handleSubmit}
+            style={{ margin: '0 auto' }}
+          >
+            <Search size={14} />
+            <span>Fetch Logs for {activePreset === 'this_month' ? 'This Month' : 'Selected Range'}</span>
+          </button>
         </div>
       )}
     </div>

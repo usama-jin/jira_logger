@@ -5,15 +5,18 @@ import {
   Loader2, 
   CheckCircle, 
   AlertCircle, 
-  FileText, 
   Check, 
   X, 
-  Eye,
-  Clock,
-  FileSpreadsheet,
-  PenTool,
-  Search,
-  LogOut
+  Eye, 
+  Clock, 
+  FileSpreadsheet, 
+  PenTool, 
+  Search, 
+  LogOut, 
+  Download, 
+  Trash2, 
+  ExternalLink, 
+  ArrowUpRight 
 } from 'lucide-react';
 import Papa from 'papaparse';
 import { useToast } from './components/ToastContext.jsx';
@@ -713,161 +716,299 @@ function App() {
     });
   };
 
+  // Download a formatted sample CSV template
+  const handleDownloadTemplate = () => {
+    const today = getTodayString();
+    const sampleCsv = `date,description,time_spent,issue_id
+${today},"Investigated backend API latency and optimized database queries",1h 30m,PROJ-101
+${today},"Implemented UI redesign and refined component density",2h 15m,PROJ-102
+${today},"Code review and team engineering sync",45m,PROJ-103`;
+
+    const blob = new Blob([sampleCsv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', 'jira_worklog_template.csv');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success('Template Downloaded', 'Sample CSV template saved to your downloads folder.', {
+      category: 'CSV Template'
+    });
+  };
+
+  // Helper to format file size in human-readable units
+  const formatFileSize = (bytes) => {
+    if (!bytes && bytes !== 0) return '';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
+
   return (
-    <div className="app-container">
-      <div className="header">
-        <h1>Jira Worklog Uploader</h1>
-        <p>
-          {isAuthenticated 
-            ? 'Bulk upload your time spent using a simple CSV, enter logs manually, or fetch Jira logs' 
-            : 'Authenticate your Atlassian Jira credentials to begin'}
-        </p>
-      </div>
-
-      {/* SCREEN 1: SEPARATE CREDENTIALS SETUP & AUTHENTICATION SCREEN */}
-      {!isAuthenticated ? (
-        <ConnectionScreen
-          jiraUrl={jiraUrl}
-          setJiraUrl={setJiraUrl}
-          jiraEmail={jiraEmail}
-          setJiraEmail={setJiraEmail}
-          jiraToken={jiraToken}
-          setJiraToken={setJiraToken}
-          rememberDetails={rememberDetails}
-          setRememberDetails={setRememberDetails}
-          onConnect={handleConnect}
-          isTesting={isTestingCredentials}
-          error={authError}
-        />
-      ) : (
-        /* SCREEN 2: WORKLOG LOGGER & VIEWER SCREENS */
-        <div className="glass-card">
-          {error && (
-            <div className="alert error">
-              <AlertCircle size={20} />
-              <span>{error}</span>
+    <div className="app-wrapper">
+      {/* Linear Sticky Top Navigation Bar */}
+      <header className="top-nav-bar">
+        <div className="top-nav-left">
+          <div className="app-brand">
+            <div className="brand-icon-box">
+              <Clock size={15} strokeWidth={2.4} />
             </div>
+            <span className="brand-name">Jira Logger</span>
+          </div>
+
+          <div className="brand-divider" />
+
+          {isAuthenticated ? (
+            <nav className="nav-switcher" aria-label="Views">
+              <button
+                type="button"
+                className={`nav-switcher-btn ${uploadMode === 'manual' ? 'active' : ''}`}
+                onClick={() => setUploadMode('manual')}
+              >
+                <PenTool size={14} />
+                <span>Manual Log</span>
+                <span className="nav-badge">{manualRows.length}</span>
+              </button>
+
+              <button
+                type="button"
+                className={`nav-switcher-btn ${uploadMode === 'csv' ? 'active' : ''}`}
+                onClick={() => setUploadMode('csv')}
+              >
+                <FileSpreadsheet size={14} />
+                <span>Bulk Import</span>
+                {previewData.length > 0 && (
+                  <span className="nav-badge">{previewData.length}</span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                className={`nav-switcher-btn ${uploadMode === 'fetch' ? 'active' : ''}`}
+                onClick={() => setUploadMode('fetch')}
+              >
+                <Search size={14} />
+                <span>View Logs</span>
+                {fetchedWorklogs && (
+                  <span className="nav-badge">{fetchedWorklogs.length}</span>
+                )}
+              </button>
+            </nav>
+          ) : (
+            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+              Developer Productivity Tool
+            </span>
           )}
+        </div>
 
-          {/* Connected User Account Bar */}
-          <div className="connected-bar">
-            <div className="connected-info">
-              <div className="connected-pulse-dot" />
-              <div className="connected-text">
-                <div>
-                  Connected as <strong>{currentUser?.displayName || jiraEmail || 'Jira User'}</strong>
-                </div>
-                <div className="connected-domain">
+        <div className="top-nav-right">
+          {isAuthenticated ? (
+            <>
+              <div className="account-pill" title={`Connected to ${jiraUrl}`}>
+                <div className="account-status-dot" />
+                <span className="account-name">
+                  {currentUser?.displayName || jiraEmail || 'Jira User'}
+                </span>
+                <span className="account-host">
                   {jiraUrl.replace(/^https?:\/\//, '').replace(/\/+$/, '')}
-                </div>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              className="disconnect-btn"
-              onClick={handleDisconnect}
-              title="Change Jira URL, email, or API token"
-            >
-              <LogOut size={14} />
-              <span>Switch Account / Disconnect</span>
-            </button>
-          </div>
-
-          {/* Mode Switcher Tabs */}
-          <div className="mode-tabs-container">
-            <button
-              type="button"
-              className={`mode-tab-btn ${uploadMode === 'csv' ? 'active' : ''}`}
-              onClick={() => setUploadMode('csv')}
-            >
-              <FileSpreadsheet size={18} />
-              <span>CSV Bulk Upload</span>
-              {previewData.length > 0 && (
-                <span className="mode-tab-badge">{previewData.length}</span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              className={`mode-tab-btn ${uploadMode === 'manual' ? 'active' : ''}`}
-              onClick={() => setUploadMode('manual')}
-            >
-              <PenTool size={18} />
-              <span>Manual Entry Screen</span>
-              <span className="mode-tab-badge">{manualRows.length}</span>
-            </button>
-
-            <button
-              type="button"
-              className={`mode-tab-btn ${uploadMode === 'fetch' ? 'active' : ''}`}
-              onClick={() => setUploadMode('fetch')}
-            >
-              <Search size={18} />
-              <span>Fetch Logs by Date</span>
-              {fetchedWorklogs && (
-                <span className="mode-tab-badge">{fetchedWorklogs.length}</span>
-              )}
-            </button>
-          </div>
-
-          {/* SUB-SCREEN A: CSV BULK UPLOAD */}
-          {uploadMode === 'csv' && (
-            <form onSubmit={handleCsvSubmit}>
-              <div className="form-group">
-                <label>Upload CSV File</label>
-                <div 
-                  className="file-drop-zone"
-                  onClick={() => fileInputRef.current?.click()}
-                  onDrop={handleDrop}
-                  onDragOver={handleDragOver}
-                >
-                  <input 
-                    type="file" 
-                    ref={fileInputRef} 
-                    onChange={handleFileChange} 
-                    accept=".csv" 
-                    className="hidden" 
-                  />
-                  {file ? (
-                    <>
-                      <FileText className="icon" style={{ margin: '0 auto' }} />
-                      <p><strong>{file.name}</strong> selected</p>
-                    </>
-                  ) : (
-                    <>
-                      <UploadCloud className="icon" style={{ margin: '0 auto' }} />
-                      <p>Click to browse or drag & drop your CSV file here</p>
-                    </>
-                  )}
-                </div>
+                </span>
               </div>
 
-              {/* Daily Total Time Summary Breakdown */}
-              {previewData.length > 0 && (
-                <>
-                  <DailyTimeSummary
-                    dailySummary={csvDailySummary}
-                    selectedDate={selectedFilterDate}
-                    onSelectDate={setSelectedFilterDate}
-                  />
+              <button
+                type="button"
+                className="btn-icon-subtle"
+                onClick={handleDisconnect}
+                title="Switch Account / Disconnect"
+                aria-label="Disconnect"
+              >
+                <LogOut size={14} />
+              </button>
+            </>
+          ) : (
+            <span style={{ fontSize: '0.76rem', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>
+              Authentication Required
+            </span>
+          )}
+        </div>
+      </header>
 
-                  <div className="preview-section">
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                      <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <Eye size={20} /> 
-                        Data Preview ({displayedCsvRows.length} {displayedCsvRows.length === 1 ? 'Row' : 'Rows'})
+      {/* Main Page Area */}
+      <main className="app-content">
+        {!isAuthenticated ? (
+          <ConnectionScreen
+            jiraUrl={jiraUrl}
+            setJiraUrl={setJiraUrl}
+            jiraEmail={jiraEmail}
+            setJiraEmail={setJiraEmail}
+            jiraToken={jiraToken}
+            setJiraToken={setJiraToken}
+            rememberDetails={rememberDetails}
+            setRememberDetails={setRememberDetails}
+            onConnect={handleConnect}
+            isTesting={isTestingCredentials}
+            error={authError}
+          />
+        ) : (
+          <>
+            {error && (
+              <div className="status-banner error">
+                <AlertCircle size={15} style={{ flexShrink: 0, marginTop: '2px' }} />
+                <span>{error}</span>
+              </div>
+            )}
+
+            {/* SCREEN 1: MANUAL WORKLOG ENTRY */}
+            {uploadMode === 'manual' && (
+              <ManualLogger
+                manualRows={manualRows}
+                setManualRows={setManualRows}
+                dailySummary={manualDailySummary}
+                selectedDate={manualFilterDate}
+                onSelectDate={setManualFilterDate}
+                onSubmit={handleManualSubmit}
+                isUploading={isUploading}
+                onExportCSV={handleExportManualCSV}
+              />
+            )}
+
+            {/* SCREEN 2: CSV BULK IMPORT */}
+            {uploadMode === 'csv' && (
+              <div className="bulk-upload-section">
+                {/* Header Context Bar */}
+                <div className="page-header-bar">
+                  <div>
+                    <h2 className="page-header-title">
+                      <FileSpreadsheet size={18} />
+                      Bulk CSV Import
+                    </h2>
+                    <p className="page-header-desc">
+                      Upload and validate multiple Jira worklogs from a CSV file with automatic daily totals.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={handleDownloadTemplate}
+                    title="Download a formatted sample CSV file"
+                  >
+                    <Download size={13} />
+                    <span>Download CSV Template</span>
+                  </button>
+                </div>
+
+                {/* Upload Zone / Selected File Strip */}
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={handleFileChange}
+                  accept=".csv"
+                  style={{ display: 'none' }}
+                />
+
+                {!file ? (
+                  <div
+                    className="upload-dropzone"
+                    onClick={() => fileInputRef.current?.click()}
+                    onDrop={handleDrop}
+                    onDragOver={handleDragOver}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        fileInputRef.current?.click();
+                      }
+                    }}
+                  >
+                    <div className="dropzone-icon-box">
+                      <UploadCloud size={18} />
+                    </div>
+                    <div>
+                      <p className="dropzone-title">Drop your CSV file here, or click to browse</p>
+                      <p className="dropzone-subtitle">Accepts standard comma-separated .csv files</p>
+                    </div>
+                    <div className="dropzone-format-pill">
+                      <span>Expected columns:</span>
+                      <code>date, description, time_spent, issue_id</code>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="selected-file-strip">
+                    <div className="selected-file-left">
+                      <FileSpreadsheet size={18} className="selected-file-icon" />
+                      <div className="selected-file-meta">
+                        <span className="selected-file-name">{file.name}</span>
+                        <span className="selected-file-stats">
+                          {formatFileSize(file.size)} • {previewData.length} {previewData.length === 1 ? 'row' : 'rows'} parsed
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="selected-file-actions">
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        Change File
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-ghost danger"
+                        onClick={() => {
+                          setFile(null);
+                          setPreviewData([]);
+                          setSelectedFilterDate(null);
+                          setError(null);
+                          if (fileInputRef.current) fileInputRef.current.value = '';
+                        }}
+                        title="Remove selected file"
+                      >
+                        <Trash2 size={14} />
+                        <span>Remove</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Daily Total Summary & Preview Table */}
+                {previewData.length > 0 && (
+                  <div className="preview-container">
+                    <DailyTimeSummary
+                      dailySummary={csvDailySummary}
+                      selectedDate={selectedFilterDate}
+                      onSelectDate={setSelectedFilterDate}
+                    />
+
+                    <div className="preview-bar">
+                      <div className="preview-bar-left">
+                        <h3 className="preview-bar-title">
+                          <Eye size={15} />
+                          Data Preview
+                          <span className="nav-badge">{displayedCsvRows.length}</span>
+                        </h3>
+
                         {selectedFilterDate && (
-                          <span style={{ fontSize: '0.82rem', color: 'var(--accent-primary)', fontWeight: 'normal' }}>
-                            (Filtered by: {selectedFilterDate})
-                          </span>
+                          <div className="filter-active-pill">
+                            <span>Filtered: {selectedFilterDate}</span>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedFilterDate(null)}
+                              style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, display: 'flex' }}
+                              title="Clear date filter"
+                            >
+                              <X size={12} />
+                            </button>
+                          </div>
                         )}
-                      </h3>
+                      </div>
 
                       {selectedFilterDate && (
                         <button
                           type="button"
-                          className="filter-reset-btn"
+                          className="btn-ghost"
                           onClick={() => setSelectedFilterDate(null)}
                         >
                           <X size={12} />
@@ -876,206 +1017,250 @@ function App() {
                       )}
                     </div>
 
-                    <table className="preview-table">
-                      <thead>
-                        <tr>
-                          <th>Date</th>
-                          <th>Description</th>
-                          <th>Time Spent</th>
-                          <th>Issue ID</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {displayedCsvRows.map((row, idx) => (
-                          <tr key={idx}>
-                            <td>{row.date || '—'}</td>
-                            <td>{row.description || '—'}</td>
-                            <td>
-                              <span style={{ fontWeight: 600, color: '#e0e7ff' }}>{row.time_spent || '—'}</span>
+                    <div className="table-wrapper">
+                      <table className="data-table">
+                        <thead>
+                          <tr>
+                            <th style={{ width: '120px' }}>Date</th>
+                            <th style={{ width: '150px' }}>Issue Key</th>
+                            <th style={{ width: '110px' }}>Time Spent</th>
+                            <th>Description</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {displayedCsvRows.map((row, idx) => (
+                            <tr key={idx}>
+                              <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                                {row.date || '—'}
+                              </td>
+                              <td>
+                                {row.issue_id ? (
+                                  jiraUrl ? (
+                                    <a
+                                      href={`${jiraUrl.replace(/\/+$/, '')}/browse/${encodeURIComponent(row.issue_id.trim())}`}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="issue-key-tag"
+                                      title={`Open ${row.issue_id} in Jira`}
+                                    >
+                                      {row.issue_id.trim()}
+                                      <ArrowUpRight size={10} style={{ opacity: 0.7 }} />
+                                    </a>
+                                  ) : (
+                                    <span className="issue-key-tag">{row.issue_id.trim()}</span>
+                                  )
+                                ) : (
+                                  <span style={{ color: 'var(--text-dim)' }}>—</span>
+                                )}
+                              </td>
+                              <td>
+                                <span className="time-tag">{row.time_spent || '—'}</span>
+                              </td>
+                              <td style={{ color: row.description ? 'var(--text-primary)' : 'var(--text-dim)' }}>
+                                {row.description || '—'}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                        <tfoot>
+                          <tr>
+                            <td colSpan="2" style={{ color: 'var(--text-secondary)' }}>
+                              Total Time ({selectedFilterDate || `All ${csvDailySummary.totalDays} Days`})
                             </td>
                             <td>
-                              <span className="daily-issue-chip">{row.issue_id || '—'}</span>
+                              <strong style={{ color: 'var(--accent)', fontFamily: 'var(--font-mono)' }}>
+                                {selectedFilterDate 
+                                  ? (csvDailySummary.byDate.find(d => d.rawDate === selectedFilterDate)?.formattedTime || '—') 
+                                  : csvDailySummary.formattedGrandTotal}
+                              </strong>
+                            </td>
+                            <td style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>
+                              {displayedCsvRows.length} {displayedCsvRows.length === 1 ? 'row' : 'rows'}
+                              {selectedFilterDate 
+                                ? ` (${csvDailySummary.byDate.find(d => d.rawDate === selectedFilterDate)?.decimalHours || ''})` 
+                                : ` (${csvDailySummary.decimalGrandTotal})`}
                             </td>
                           </tr>
-                        ))}
-                      </tbody>
-                      <tfoot>
-                        <tr>
-                          <td colSpan="2">
-                            <strong>Total Time ({selectedFilterDate ? selectedFilterDate : `All ${csvDailySummary.totalDays} Days`})</strong>
-                          </td>
-                          <td>
-                            <strong style={{ color: '#818cf8', fontSize: '1rem' }}>
-                              {selectedFilterDate 
-                                ? (csvDailySummary.byDate.find(d => d.rawDate === selectedFilterDate)?.formattedTime || '—') 
-                                : csvDailySummary.formattedGrandTotal}
-                            </strong>
-                            <span style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', marginLeft: '6px' }}>
-                              ({selectedFilterDate 
-                                ? (csvDailySummary.byDate.find(d => d.rawDate === selectedFilterDate)?.decimalHours || '') 
-                                : csvDailySummary.decimalGrandTotal})
-                            </span>
-                          </td>
-                          <td>
-                            <span style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-                              {displayedCsvRows.length} {displayedCsvRows.length === 1 ? 'row' : 'rows'}
-                            </span>
-                          </td>
-                        </tr>
-                      </tfoot>
-                    </table>
+                        </tfoot>
+                      </table>
+                    </div>
+
+                    {/* Bulk Upload Action Bar */}
+                    <div className="bulk-upload-footer">
+                      <div className="bulk-summary-info">
+                        <div className="bulk-summary-stat">
+                          <span>Total records:</span>
+                          <strong>{previewData.length}</strong>
+                        </div>
+                        <div className="bulk-summary-stat">
+                          <span>Total duration:</span>
+                          <strong>{csvDailySummary.formattedGrandTotal}</strong>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        onClick={handleCsvSubmit}
+                        disabled={isUploading || !file || previewData.length === 0}
+                      >
+                        {isUploading ? (
+                          <>
+                            <Loader2 className="spinner" size={14} />
+                            <span>Uploading to Jira...</span>
+                          </>
+                        ) : (
+                          <>
+                            <UploadCloud size={14} />
+                            <span>Import {previewData.length} Worklogs to Jira</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
                   </div>
-                </>
-              )}
-
-              <button type="submit" className="btn" disabled={isUploading || !file} style={{marginTop: '1.5rem'}}>
-                {isUploading ? (
-                  <>
-                    <Loader2 className="spinner" size={20} />
-                    Processing Upload...
-                  </>
-                ) : (
-                  <>
-                    <UploadCloud size={20} />
-                    Upload Worklogs from CSV
-                  </>
                 )}
-              </button>
-            </form>
-          )}
-
-          {/* SUB-SCREEN B: MANUAL WORKLOG ENTRY (NO CSV NEEDED) */}
-          {uploadMode === 'manual' && (
-            <ManualLogger
-              manualRows={manualRows}
-              setManualRows={setManualRows}
-              dailySummary={manualDailySummary}
-              selectedDate={manualFilterDate}
-              onSelectDate={setManualFilterDate}
-              onSubmit={handleManualSubmit}
-              isUploading={isUploading}
-              onExportCSV={handleExportManualCSV}
-            />
-          )}
-
-          {/* SUB-SCREEN C: FETCH WORKLOGS BY SPECIFIED DATES */}
-          {uploadMode === 'fetch' && (
-            <WorklogViewer
-              jiraUrl={jiraUrl}
-              currentUser={currentUser}
-              onFetch={handleFetchWorklogs}
-              isFetching={isFetchingLogs}
-              fetchedWorklogs={fetchedWorklogs}
-              dailySummary={fetchedDailySummary}
-              selectedDate={fetchedFilterDate}
-              onSelectDate={setFetchedFilterDate}
-              onExportCSV={handleExportFetchedCSV}
-            />
-          )}
-        </div>
-      )}
-
-      {/* Upload Results Section (For CSV and Manual upload modes) */}
-      {uploadResult && uploadMode !== 'fetch' && (
-        <div className="results-section glass-card">
-          <h2 style={{marginTop: 0, marginBottom: '1.5rem'}}>Upload Summary</h2>
-          
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
-            <div className="result-card success" style={{ marginBottom: 0 }}>
-              <div className="result-card-header">
-                <span>Successful Logs</span>
-                <CheckCircle size={20} color="var(--success)" />
-              </div>
-              <div className="result-card-body" style={{ fontSize: '1.5rem', color: 'var(--text-primary)', fontWeight: 700 }}>
-                {uploadResult.successCount}
-              </div>
-            </div>
-            
-            <div className="result-card error" style={{ marginBottom: 0 }}>
-              <div className="result-card-header">
-                <span>Errors</span>
-                <AlertCircle size={20} color="var(--error)" />
-              </div>
-              <div className="result-card-body" style={{ fontSize: '1.5rem', color: 'var(--text-primary)', fontWeight: 700 }}>
-                {uploadResult.errorCount}
-              </div>
-            </div>
-
-            {uploadResult.successCount > 0 && (
-              <div className="result-card success" style={{ marginBottom: 0 }}>
-                <div className="result-card-header">
-                  <span>Total Time Uploaded</span>
-                  <Clock size={20} color="var(--success)" />
-                </div>
-                <div className="result-card-body" style={{ fontSize: '1.5rem', color: 'var(--text-primary)', fontWeight: 700 }}>
-                  {formatSecondsToHuman(successfulLoggedSeconds)}
-                </div>
               </div>
             )}
-          </div>
 
-          {uploadResult.errors?.length > 0 && (
-            <div>
-              <h3 style={{color: 'var(--error)'}}>Failed Rows</h3>
-              {uploadResult.errors.map((err, i) => (
-                <div key={i} className="result-card error">
-                  <div className="result-card-header">
-                    <span>Row {err.row}: {err.issue_id || 'Unknown Issue'}</span>
-                    <X size={16} color="var(--error)" />
+            {/* SCREEN 3: FETCH WORKLOGS BY SPECIFIED DATES */}
+            {uploadMode === 'fetch' && (
+              <WorklogViewer
+                jiraUrl={jiraUrl}
+                currentUser={currentUser}
+                onFetch={handleFetchWorklogs}
+                isFetching={isFetchingLogs}
+                fetchedWorklogs={fetchedWorklogs}
+                dailySummary={fetchedDailySummary}
+                selectedDate={fetchedFilterDate}
+                onSelectDate={setFetchedFilterDate}
+                onExportCSV={handleExportFetchedCSV}
+              />
+            )}
+
+            {/* Upload Results & Diagnostics Panel (For CSV and Manual upload modes) */}
+            {uploadResult && uploadMode !== 'fetch' && (
+              <div className="results-panel">
+                <div className="results-header">
+                  <h3 className="results-header-title">
+                    <CheckCircle size={16} style={{ color: uploadResult.errorCount === 0 ? 'var(--success)' : 'var(--warning)' }} />
+                    Upload Summary
+                  </h3>
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    onClick={() => setUploadResult(null)}
+                  >
+                    Dismiss
+                  </button>
+                </div>
+
+                <div className="metrics-grid">
+                  <div className={`metric-card ${uploadResult.successCount > 0 ? 'success' : ''}`}>
+                    <div className="metric-card-label">
+                      <span>Successful Logs</span>
+                      <CheckCircle size={14} style={{ color: 'var(--success-text)' }} />
+                    </div>
+                    <div className="metric-card-value">{uploadResult.successCount}</div>
                   </div>
-                  <div className="result-card-body">{err.error}</div>
-                  {err.error?.toLowerCase().includes('does not exist or you do not have permission') && (
-                    <div className="troubleshoot-hint">
-                      <strong>Troubleshooting:</strong> Jira returned 404 because issue <code>{err.issue_id}</code> was not found or your user account lacks permission.
-                      <div style={{ marginTop: '0.35rem' }}>
-                        1. {jiraUrl ? (
-                          <a 
-                            href={`${jiraUrl.replace(/\/+$/, '')}/browse/${encodeURIComponent(err.issue_id)}`} 
-                            target="_blank" 
-                            rel="noreferrer"
-                          >
-                            Click to verify issue {err.issue_id} in your browser ↗
-                          </a>
-                        ) : (
-                          <span>Verify that issue key <code>{err.issue_id}</code> exists.</span>
-                        )}
+
+                  <div className={`metric-card ${uploadResult.errorCount > 0 ? 'error' : ''}`}>
+                    <div className="metric-card-label">
+                      <span>Failed Rows</span>
+                      <AlertCircle size={14} style={{ color: uploadResult.errorCount > 0 ? 'var(--error-text)' : 'var(--text-muted)' }} />
+                    </div>
+                    <div className="metric-card-value">{uploadResult.errorCount}</div>
+                  </div>
+
+                  {uploadResult.successCount > 0 && (
+                    <div className="metric-card">
+                      <div className="metric-card-label">
+                        <span>Total Time Logged</span>
+                        <Clock size={14} style={{ color: 'var(--accent)' }} />
                       </div>
-                      <div style={{ marginTop: '0.2rem' }}>
-                        2. Verify your Jira account has <strong>"Browse Projects"</strong> and <strong>"Work On Issues"</strong> permissions.
-                      </div>
-                      {!jiraEmail && jiraUrl.includes('atlassian.net') && (
-                        <div style={{ marginTop: '0.25rem', color: '#fde68a' }}>
-                          ⚠️ You are using Jira Cloud without entering Jira Email. Jira Cloud requires both Email and API Token.
-                        </div>
-                      )}
+                      <div className="metric-card-value">{formatSecondsToHuman(successfulLoggedSeconds)}</div>
                     </div>
                   )}
                 </div>
-              ))}
-            </div>
-          )}
 
-          {uploadResult.logs?.length > 0 && (
-            <div style={{ marginTop: '2rem' }}>
-              <h3 style={{color: 'var(--success)'}}>Successful Rows</h3>
-              {uploadResult.logs.slice(0, 5).map((log, i) => (
-                <div key={i} className="result-card success">
-                  <div className="result-card-header">
-                    <span>Row {log.row}: {log.issue_id}</span>
-                    <Check size={16} color="var(--success)" />
+                {/* Diagnostics for Rejected / Failed Rows */}
+                {uploadResult.errors?.length > 0 && (
+                  <div className="diagnostic-section">
+                    <h4 className="diagnostic-section-title">
+                      <AlertCircle size={14} />
+                      Diagnostic Details ({uploadResult.errors.length} failed)
+                    </h4>
+
+                    {uploadResult.errors.map((err, i) => (
+                      <div key={i} className="diagnostic-item">
+                        <div className="diagnostic-item-top">
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                            <span className="diagnostic-item-badge">Row {err.row}</span>
+                            {err.issue_id && (
+                              <span className="issue-key-tag">{err.issue_id}</span>
+                            )}
+                          </div>
+
+                          {jiraUrl && err.issue_id && (
+                            <a
+                              href={`${jiraUrl.replace(/\/+$/, '')}/browse/${encodeURIComponent(err.issue_id)}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.75rem', color: '#93c5fd' }}
+                            >
+                              Verify Issue in Jira <ExternalLink size={11} />
+                            </a>
+                          )}
+                        </div>
+
+                        <div className="diagnostic-item-msg">
+                          {err.error}
+                        </div>
+
+                        {err.error?.toLowerCase().includes('does not exist or you do not have permission') && (
+                          <div className="diagnostic-item-help">
+                            <strong>Possible Causes & Solutions:</strong>
+                            <ol style={{ margin: '0.35rem 0 0 1.25rem', padding: 0 }}>
+                              <li>Issue key <code>{err.issue_id}</code> may be mistyped or deleted in Jira.</li>
+                              <li>Your user account may lack <strong>"Browse Projects"</strong> or <strong>"Work on Issues"</strong> permissions.</li>
+                              {!jiraEmail && jiraUrl.includes('atlassian.net') && (
+                                <li style={{ color: 'var(--warning-text)', fontWeight: 600 }}>
+                                  You are connected to Jira Cloud without entering Jira Email. Cloud Basic Auth requires your email address.
+                                </li>
+                              )}
+                            </ol>
+                          </div>
+                        )}
+                      </div>
+                    ))}
                   </div>
-                  <div className="result-card-body">Worklog ID: {log.worklogId}</div>
-                </div>
-              ))}
-              {uploadResult.logs.length > 5 && (
-                <p style={{ color: 'var(--text-secondary)', textAlign: 'center' }}>
-                  ... and {uploadResult.logs.length - 5} more successful logs.
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-      )}
+                )}
+
+                {/* Successful rows list */}
+                {uploadResult.logs?.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '0.5rem' }}>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--success-text)' }}>
+                      Successfully Logged Records ({uploadResult.logs.length})
+                    </span>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                      {uploadResult.logs.slice(0, 10).map((log, i) => (
+                        <span key={i} className="issue-key-tag" style={{ background: 'var(--success-subtle)', borderColor: 'var(--success-border)', color: 'var(--success-text)' }}>
+                          <Check size={11} />
+                          {log.issue_id} (Row {log.row})
+                        </span>
+                      ))}
+                      {uploadResult.logs.length > 10 && (
+                        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', alignSelf: 'center' }}>
+                          +{uploadResult.logs.length - 10} more
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </main>
     </div>
   );
 }

@@ -1,229 +1,166 @@
-/* Connection Screen Styles */
-.connection-container {
-  max-width: 580px;
-  margin: 0 auto;
-  width: 100%;
-}
+/* ==========================================================================
+   CONNECTION SCREEN STYLES (LINEAR AESTHETIC)
+   ========================================================================== */
 
-.connection-card {
-  background: rgba(30, 41, 59, 0.75);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  padding: 2.25rem 2rem;
-  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.35);
-  position: relative;
-  overflow: hidden;
-}
-
-.connection-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: linear-gradient(90deg, #6366f1, #a855f7, #ec4899);
-}
-
-.connection-header {
-  text-align: center;
-  margin-bottom: 2rem;
-}
-
-.connection-icon-badge {
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(168, 85, 247, 0.15));
-  border: 1px solid rgba(99, 102, 241, 0.3);
+.connection-wrapper {
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: 0 auto 1.25rem;
-  color: #818cf8;
-  box-shadow: 0 0 25px rgba(99, 102, 241, 0.25);
+  min-height: calc(100vh - 120px);
+  padding: 1.5rem 1rem;
 }
 
-.connection-header h2 {
-  font-size: 1.75rem;
-  font-weight: 700;
+.connection-panel {
+  width: 100%;
+  max-width: 440px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.connection-panel-header {
+  padding: 1.5rem 1.5rem 1.25rem;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+}
+
+.connection-logo-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 0.75rem;
+}
+
+.connection-logo-badge {
+  width: 32px;
+  height: 32px;
+  background: var(--accent);
+  color: #ffffff;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(94, 106, 210, 0.4);
+}
+
+.connection-panel-title {
+  font-size: 1.05rem;
+  font-weight: 600;
   color: var(--text-primary);
-  margin: 0 0 0.5rem 0;
+  margin: 0;
+  letter-spacing: -0.01em;
 }
 
-.connection-header p {
+.connection-panel-desc {
+  font-size: 0.82rem;
   color: var(--text-secondary);
-  font-size: 0.95rem;
-  line-height: 1.5;
+  line-height: 1.45;
   margin: 0;
 }
 
-/* Input Group with Prefix Icon */
-.input-with-icon {
+.connection-panel-body {
+  padding: 1.5rem;
+}
+
+/* Input with prefix and suffix */
+.input-group-wrapper {
   position: relative;
   display: flex;
   align-items: center;
 }
 
-.input-prefix-icon {
+.input-icon-prefix {
   position: absolute;
-  left: 1rem;
-  color: #94a3b8;
+  left: 0.75rem;
+  color: var(--text-muted);
   pointer-events: none;
   display: flex;
   align-items: center;
 }
 
-.form-control.has-prefix {
-  padding-left: 2.85rem;
-  padding-right: 2.75rem;
+.form-control.with-prefix {
+  padding-left: 2.25rem;
 }
 
-.input-suffix-btn {
+.form-control.with-suffix {
+  padding-right: 2.25rem;
+}
+
+.input-suffix-toggle {
   position: absolute;
-  right: 0.75rem;
+  right: 0.5rem;
   background: transparent;
   border: none;
-  color: #94a3b8;
+  color: var(--text-muted);
   cursor: pointer;
-  padding: 0.35rem;
-  border-radius: 6px;
+  padding: 0.25rem;
+  border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s ease;
+  transition: color 0.15s ease;
 }
 
-.input-suffix-btn:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.1);
+.input-suffix-toggle:hover {
+  color: var(--text-primary);
 }
 
-.field-hint {
-  font-size: 0.78rem;
-  color: var(--text-secondary);
-  margin-top: 0.4rem;
+.form-field-hint {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  margin-top: 0.3rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
   gap: 0.5rem;
 }
 
-.field-hint a {
-  color: #818cf8;
-  text-decoration: underline;
+.form-field-hint a {
+  color: var(--text-secondary);
+  text-decoration: none;
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  transition: color 0.2s ease;
+  gap: 0.2rem;
+  transition: color 0.15s ease;
 }
 
-.field-hint a:hover {
+.form-field-hint a:hover {
   color: #a5b4fc;
+  text-decoration: underline;
 }
 
-/* Checkbox container */
-.remember-checkbox-group {
+/* Checkbox Row */
+.remember-row {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
-  margin: 1.5rem 0 1.75rem 0;
+  gap: 0.55rem;
+  margin: 1.25rem 0 1.5rem;
   cursor: pointer;
   user-select: none;
 }
 
-.remember-checkbox-group input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--accent-primary);
-  cursor: pointer;
-}
-
-.remember-checkbox-group label {
-  font-size: 0.88rem;
-  color: #cbd5e1;
+.remember-row input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent);
   cursor: pointer;
   margin: 0;
 }
 
-/* Connected Header Bar (Shown on worklog screens) */
-.connected-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.75rem 1.25rem;
-  background: rgba(15, 23, 42, 0.65);
-  border: 1px solid rgba(16, 185, 129, 0.3);
-  border-radius: 12px;
-  margin-bottom: 1.75rem;
-  flex-wrap: wrap;
-}
-
-.connected-info {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-width: 0;
-}
-
-.connected-pulse-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #10b981;
-  box-shadow: 0 0 10px #10b981;
-  flex-shrink: 0;
-  animation: pulseGreen 2s infinite ease-in-out;
-}
-
-@keyframes pulseGreen {
-  0%, 100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-  50% {
-    transform: scale(1.3);
-    opacity: 0.7;
-  }
-}
-
-.connected-text {
-  font-size: 0.88rem;
-  color: #e2e8f0;
-  line-height: 1.3;
-}
-
-.connected-text strong {
-  color: #ffffff;
-}
-
-.connected-domain {
-  font-size: 0.78rem;
-  color: var(--text-secondary);
-}
-
-.disconnect-btn {
-  background: rgba(239, 68, 68, 0.1);
-  border: 1px solid rgba(239, 68, 68, 0.25);
-  color: #fca5a5;
-  padding: 0.4rem 0.85rem;
-  border-radius: 6px;
+.remember-row label {
   font-size: 0.8rem;
-  font-weight: 500;
+  color: var(--text-secondary);
   cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  transition: all 0.2s ease;
-  flex-shrink: 0;
+  margin: 0;
 }
 
-.disconnect-btn:hover {
-  background: rgba(239, 68, 68, 0.2);
-  color: #ffffff;
-  border-color: rgba(239, 68, 68, 0.5);
+.connection-panel-footer {
+  padding: 0.85rem 1.5rem;
+  background: var(--bg-surface-elevated);
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  text-align: center;
 }

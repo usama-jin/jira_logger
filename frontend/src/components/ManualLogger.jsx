@@ -1,3 +1,4 @@
+import React from 'react';
 import { 
   Plus, 
   Trash2, 
@@ -5,10 +6,11 @@ import {
   Download, 
   RotateCcw, 
   UploadCloud, 
-  Loader2 
+  Loader2,
+  Clock,
+  Layers
 } from 'lucide-react';
-import { DailyTimeSummary } from './DailyTimeSummary.jsx';
-import { parseTimeToSeconds, formatSecondsToHuman } from '../utils/timeUtils.js';
+import { parseTimeToSeconds } from '../utils/timeUtils.js';
 import './ManualLogger.css';
 
 export function ManualLogger({ 
@@ -93,170 +95,218 @@ export function ManualLogger({
     });
 
   return (
-    <div className="manual-logger-container">
-      {/* Live Daily Total Time Summary Dashboard */}
-      {manualRows.length > 0 && dailySummary.grandTotalSeconds > 0 && (
-        <DailyTimeSummary
-          dailySummary={dailySummary}
-          selectedDate={selectedDate}
-          onSelectDate={onSelectDate}
-        />
-      )}
-
-      {/* Action Toolbar */}
-      <div className="manual-action-bar">
-        <div className="manual-action-group">
+    <div className="manual-container">
+      {/* Linear-style Action & Stats Header Toolbar */}
+      <div className="manual-toolbar">
+        <div className="manual-toolbar-left">
           <button
             type="button"
-            className="btn-sm btn-primary-sm"
+            className="btn-primary"
             onClick={handleAddRow}
           >
-            <Plus size={15} />
-            <span>Add Worklog Row</span>
+            <Plus size={14} />
+            <span>Add Row</span>
           </button>
 
           <button
             type="button"
-            className="btn-sm"
+            className="btn-secondary"
             onClick={onExportCSV}
-            title="Export these manual entries as a CSV file"
+            title="Export these manual entries to a CSV file"
           >
-            <Download size={14} />
+            <Download size={13} />
             <span>Export CSV</span>
           </button>
-        </div>
 
-        <div className="manual-action-group">
           <button
             type="button"
-            className="btn-sm"
+            className="btn-ghost"
             onClick={handleClearAll}
             title="Reset rows to 1 fresh entry"
           >
-            <RotateCcw size={14} />
-            <span>Clear Rows</span>
+            <RotateCcw size={13} />
+            <span>Clear</span>
+          </button>
+        </div>
+
+        <div className="manual-toolbar-right">
+          <div className="manual-summary-pill">
+            <Layers size={13} color="var(--text-muted)" />
+            <span>Rows: <strong>{manualRows.length}</strong></span>
+          </div>
+
+          <div className="manual-summary-pill">
+            <Clock size={13} color="var(--text-muted)" />
+            <span>Time: <strong>{dailySummary?.formattedGrandTotal || '0m'}</strong></span>
+          </div>
+
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={onSubmit}
+            disabled={isUploading || manualRows.length === 0}
+          >
+            {isUploading ? (
+              <>
+                <Loader2 size={14} className="spinner" />
+                <span>Uploading...</span>
+              </>
+            ) : (
+              <>
+                <UploadCloud size={14} />
+                <span>Submit to Jira</span>
+              </>
+            )}
           </button>
         </div>
       </div>
 
-      {/* Manual Rows Grid / List */}
-      <div className="manual-rows-list">
-        {displayedIndices.map(({ row, idx }) => {
-          const parsedSeconds = parseTimeToSeconds(row.time_spent);
-          const hasTime = row.time_spent?.trim().length > 0;
-          const isInvalidTime = hasTime && parsedSeconds === 0;
+      {/* Manual Rows Spreadsheet Table */}
+      <div className="manual-table-container">
+        <table className="manual-table">
+          <thead>
+            <tr>
+              <th style={{ width: '40px', textAlign: 'center' }}>#</th>
+              <th style={{ width: '150px' }}>Date</th>
+              <th style={{ width: '170px' }}>Issue Key</th>
+              <th style={{ width: '130px' }}>Time Spent</th>
+              <th>Work Description / Comment</th>
+              <th style={{ width: '80px', textAlign: 'right' }}>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {displayedIndices.map(({ row, idx }) => {
+              const parsedSeconds = parseTimeToSeconds(row.time_spent);
+              const hasTime = (row.time_spent || '').trim().length > 0;
+              const isInvalidTime = hasTime && parsedSeconds === 0;
 
-          return (
-            <div 
-              key={row.id || idx} 
-              className={`manual-row-card ${isInvalidTime ? 'has-error' : ''}`}
-            >
-              <div className="row-index-pill">{idx + 1}</div>
+              return (
+                <tr key={row.id || idx} className={isInvalidTime ? 'has-error' : ''}>
+                  <td>
+                    <span className="row-index-label">{idx + 1}</span>
+                  </td>
 
-              {/* Date Input */}
-              <div className="manual-input-wrapper">
-                <span className="manual-input-label">Date</span>
-                <input
-                  type="date"
-                  className="manual-control"
-                  value={row.date}
-                  onChange={(e) => handleUpdateRow(idx, 'date', e.target.value)}
-                  required
-                />
-              </div>
+                  <td>
+                    <input
+                      type="date"
+                      className="manual-cell-input"
+                      value={row.date || ''}
+                      onChange={(e) => handleUpdateRow(idx, 'date', e.target.value)}
+                      required
+                    />
+                  </td>
 
-              {/* Issue ID Input */}
-              <div className="manual-input-wrapper">
-                <span className="manual-input-label">Issue Key</span>
-                <input
-                  type="text"
-                  className="manual-control"
-                  placeholder="e.g. HIFDHPRO-1031"
-                  value={row.issue_id}
-                  onChange={(e) => handleUpdateRow(idx, 'issue_id', e.target.value)}
-                  required
-                />
-              </div>
+                  <td>
+                    <input
+                      type="text"
+                      className="manual-cell-input mono"
+                      placeholder="e.g. HIFDHPRO-1031"
+                      value={row.issue_id || ''}
+                      onChange={(e) => handleUpdateRow(idx, 'issue_id', e.target.value)}
+                      required
+                    />
+                  </td>
 
-              {/* Time Spent Input */}
-              <div className="manual-input-wrapper">
-                <span className="manual-input-label">Time Spent</span>
-                <input
-                  type="text"
-                  className="manual-control"
-                  placeholder="1h 30m, 45m"
-                  value={row.time_spent}
-                  onChange={(e) => handleUpdateRow(idx, 'time_spent', e.target.value)}
-                  required
-                />
-                {hasTime && (
-                  <span className="time-parsed-hint" style={{ color: isInvalidTime ? '#f87171' : '#a5b4fc' }}>
-                    {isInvalidTime ? '⚠️ Invalid duration' : `≈ ${formatSecondsToHuman(parsedSeconds)}`}
-                  </span>
-                )}
-              </div>
+                  <td>
+                    <input
+                      type="text"
+                      className={`manual-cell-input mono ${isInvalidTime ? 'invalid' : ''}`}
+                      placeholder="1h 30m, 45m"
+                      value={row.time_spent || ''}
+                      onChange={(e) => handleUpdateRow(idx, 'time_spent', e.target.value)}
+                      required
+                      title={isInvalidTime ? 'Invalid format. Use 1h 30m, 45m, or 1.5h' : ''}
+                    />
+                  </td>
 
-              {/* Description Input */}
-              <div className="manual-input-wrapper">
-                <span className="manual-input-label">Work Description / Comment</span>
-                <input
-                  type="text"
-                  className="manual-control"
-                  placeholder="What work was performed on this issue?"
-                  value={row.description}
-                  onChange={(e) => handleUpdateRow(idx, 'description', e.target.value)}
-                />
-              </div>
+                  <td>
+                    <input
+                      type="text"
+                      className="manual-cell-input"
+                      placeholder="What did you work on? (Optional)"
+                      value={row.description || ''}
+                      onChange={(e) => handleUpdateRow(idx, 'description', e.target.value)}
+                    />
+                  </td>
 
-              {/* Actions */}
-              <div className="row-actions-group">
-                <button
-                  type="button"
-                  className="row-icon-btn"
-                  onClick={() => handleDuplicateRow(idx)}
-                  title="Duplicate this row"
-                >
-                  <Copy size={15} />
-                </button>
+                  <td>
+                    <div className="row-actions-group">
+                      <button
+                        type="button"
+                        className="row-action-btn"
+                        onClick={() => handleDuplicateRow(idx)}
+                        title="Duplicate this row"
+                      >
+                        <Copy size={12} />
+                      </button>
 
-                <button
-                  type="button"
-                  className="row-icon-btn delete"
-                  onClick={() => handleRemoveRow(idx)}
-                  disabled={manualRows.length <= 1}
-                  title={manualRows.length <= 1 ? 'Minimum 1 row required' : 'Delete this row'}
-                >
-                  <Trash2 size={15} />
-                </button>
-              </div>
-            </div>
-          );
-        })}
+                      <button
+                        type="button"
+                        className="row-action-btn delete"
+                        onClick={() => handleRemoveRow(idx)}
+                        disabled={manualRows.length <= 1}
+                        title={manualRows.length <= 1 ? 'At least one row required' : 'Remove row'}
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colSpan="3">
+                <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>
+                  Tip: Use standard Jira durations like <code>1h 30m</code>, <code>45m</code>, or <code>2h</code>.
+                </span>
+              </td>
+              <td>
+                <span className="time-tag">
+                  {dailySummary?.formattedGrandTotal || '0m'}
+                </span>
+              </td>
+              <td colSpan="2" style={{ textAlign: 'right' }}>
+                <span style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
+                  {manualRows.length} worklog {manualRows.length === 1 ? 'row' : 'rows'} ready
+                </span>
+              </td>
+            </tr>
+          </tfoot>
+        </table>
       </div>
 
-      {/* Submit Button */}
-      <button 
-        type="button" 
-        className="btn" 
-        onClick={onSubmit} 
-        disabled={isUploading || manualRows.length === 0}
-        style={{ marginTop: '1.25rem' }}
-      >
-        {isUploading ? (
-          <>
-            <Loader2 className="spinner" size={20} />
-            <span>Uploading Manual Worklogs...</span>
-          </>
-        ) : (
-          <>
-            <UploadCloud size={20} />
-            <span>
-              Upload {manualRows.length} Worklog{manualRows.length === 1 ? '' : 's'} to Jira
-              {dailySummary.grandTotalSeconds > 0 && ` (${dailySummary.formattedGrandTotal})`}
-            </span>
-          </>
-        )}
-      </button>
+      {/* Bottom Quick Row Action */}
+      <div className="manual-bottom-bar">
+        <button
+          type="button"
+          className="btn-ghost"
+          onClick={handleAddRow}
+        >
+          <Plus size={13} />
+          <span>Add another row</span>
+        </button>
+
+        <button
+          type="button"
+          className="btn-primary"
+          onClick={onSubmit}
+          disabled={isUploading || manualRows.length === 0}
+        >
+          {isUploading ? (
+            <>
+              <Loader2 size={14} className="spinner" />
+              <span>Uploading to Jira...</span>
+            </>
+          ) : (
+            <>
+              <UploadCloud size={14} />
+              <span>Upload {manualRows.length} Worklogs to Jira</span>
+            </>
+          )}
+        </button>
+      </div>
     </div>
   );
 }

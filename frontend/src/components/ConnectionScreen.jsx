@@ -2,12 +2,12 @@ import React, { useState } from 'react';
 import { 
   Server, 
   Mail, 
-  Lock, 
+  KeyRound, 
   Eye, 
   EyeOff, 
   Loader2, 
   ExternalLink, 
-  ShieldCheck,
+  Layers,
   AlertCircle
 } from 'lucide-react';
 import './ConnectionScreen.css';
@@ -25,7 +25,7 @@ export function ConnectionScreen({
   isTesting,
   error
 }) {
-  const [showPassword, setShowPassword] = useState(false);
+  const [showToken, setShowToken] = useState(false);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -33,144 +33,156 @@ export function ConnectionScreen({
   };
 
   return (
-    <div className="connection-container">
-      <div className="connection-card">
-        <div className="connection-header">
-          <div className="connection-icon-badge">
-            <ShieldCheck size={28} />
+    <div className="connection-wrapper">
+      <div className="connection-panel">
+        <div className="connection-panel-header">
+          <div className="connection-logo-row">
+            <div className="connection-logo-badge">
+              <Layers size={18} />
+            </div>
+            <div>
+              <h2 className="connection-panel-title">Connect Atlassian Jira</h2>
+            </div>
           </div>
-          <h2>Connect to Jira</h2>
-          <p>
-            Authenticate your Atlassian Jira credentials to start bulk logging or entering manual worklogs.
+          <p className="connection-panel-desc">
+            Authenticate your Jira workspace to enable worklog sync, manual logging, and history browsing.
           </p>
         </div>
 
-        {error && (
-          <div className="alert error" style={{ marginBottom: '1.5rem' }}>
-            <AlertCircle size={20} />
-            <span>{error}</span>
-          </div>
-        )}
+        <div className="connection-panel-body">
+          {error && (
+            <div className="status-banner error" style={{ marginBottom: '1rem' }}>
+              <AlertCircle size={15} style={{ flexShrink: 0, marginTop: '2px' }} />
+              <span>{error}</span>
+            </div>
+          )}
 
-        <form onSubmit={handleSubmit}>
-          {/* Jira Base URL */}
-          <div className="form-group">
-            <label htmlFor="jiraUrl">Jira Base URL</label>
-            <div className="input-with-icon">
-              <span className="input-prefix-icon">
-                <Server size={18} />
-              </span>
+          <form onSubmit={handleSubmit}>
+            {/* Jira Base URL */}
+            <div className="form-group">
+              <label className="form-label" htmlFor="jiraUrl">
+                Jira Instance URL
+              </label>
+              <div className="input-group-wrapper">
+                <span className="input-icon-prefix">
+                  <Server size={14} />
+                </span>
+                <input 
+                  type="url" 
+                  id="jiraUrl" 
+                  className="form-control with-prefix mono" 
+                  placeholder="https://your-domain.atlassian.net"
+                  value={jiraUrl}
+                  onChange={(e) => setJiraUrl(e.target.value)}
+                  required
+                  autoComplete="url"
+                  autoFocus
+                />
+              </div>
+              <div className="form-field-hint">
+                <span>Cloud or on-premise Jira host URL</span>
+              </div>
+            </div>
+
+            {/* Jira Email */}
+            <div className="form-group">
+              <label className="form-label" htmlFor="jiraEmail">
+                Account Email <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(Required for Cloud)</span>
+              </label>
+              <div className="input-group-wrapper">
+                <span className="input-icon-prefix">
+                  <Mail size={14} />
+                </span>
+                <input 
+                  type="email" 
+                  id="jiraEmail" 
+                  className="form-control with-prefix" 
+                  placeholder="name@company.com"
+                  value={jiraEmail}
+                  onChange={(e) => setJiraEmail(e.target.value)}
+                  autoComplete="email"
+                />
+              </div>
+              <div className="form-field-hint">
+                <span>The email address associated with your Atlassian account</span>
+              </div>
+            </div>
+
+            {/* Jira API Token */}
+            <div className="form-group">
+              <label className="form-label" htmlFor="jiraToken">
+                API Token / Personal Access Token
+              </label>
+              <div className="input-group-wrapper">
+                <span className="input-icon-prefix">
+                  <KeyRound size={14} />
+                </span>
+                <input 
+                  type={showToken ? 'text' : 'password'} 
+                  id="jiraToken" 
+                  className="form-control with-prefix with-suffix mono" 
+                  placeholder="Paste your API token"
+                  value={jiraToken}
+                  onChange={(e) => setJiraToken(e.target.value)}
+                  required
+                  autoComplete="current-password"
+                />
+                <button
+                  type="button"
+                  className="input-suffix-toggle"
+                  onClick={() => setShowToken(!showToken)}
+                  title={showToken ? 'Hide token' : 'Show token'}
+                  aria-label={showToken ? 'Hide token' : 'Show token'}
+                >
+                  {showToken ? <EyeOff size={14} /> : <Eye size={14} />}
+                </button>
+              </div>
+              <div className="form-field-hint">
+                <span>Atlassian API token</span>
+                <a 
+                  href="https://id.atlassian.com/manage-profile/security/api-tokens" 
+                  target="_blank" 
+                  rel="noreferrer"
+                >
+                  Create API Token <ExternalLink size={10} />
+                </a>
+              </div>
+            </div>
+
+            {/* Remember Checkbox */}
+            <div className="remember-row">
               <input 
-                type="url" 
-                id="jiraUrl" 
-                className="form-control has-prefix" 
-                placeholder="https://your-domain.atlassian.net"
-                value={jiraUrl}
-                onChange={(e) => setJiraUrl(e.target.value)}
-                required
-                autoComplete="url"
+                type="checkbox" 
+                id="rememberDetails"
+                checked={rememberDetails}
+                onChange={(e) => setRememberDetails(e.target.checked)}
               />
+              <label htmlFor="rememberDetails">
+                Save credentials locally in this browser
+              </label>
             </div>
-            <div className="field-hint">
-              <span>Your Atlassian Jira Cloud or Server/Data Center instance URL</span>
-            </div>
-          </div>
 
-          {/* Jira Email */}
-          <div className="form-group">
-            <label htmlFor="jiraEmail">
-              Jira Email <span style={{ color: 'var(--text-secondary)', fontWeight: 'normal' }}>(Required for Jira Cloud)</span>
-            </label>
-            <div className="input-with-icon">
-              <span className="input-prefix-icon">
-                <Mail size={18} />
-              </span>
-              <input 
-                type="email" 
-                id="jiraEmail" 
-                className="form-control has-prefix" 
-                placeholder="your-email@company.com"
-                value={jiraEmail}
-                onChange={(e) => setJiraEmail(e.target.value)}
-                autoComplete="email"
-              />
-            </div>
-            <div className="field-hint">
-              <span>The email address associated with your Atlassian account</span>
-            </div>
-          </div>
+            <button 
+              type="submit" 
+              className="btn-primary" 
+              style={{ width: '100%' }}
+              disabled={isTesting || !jiraUrl.trim() || !jiraToken.trim()}
+            >
+              {isTesting ? (
+                <>
+                  <Loader2 size={15} className="spinner" />
+                  <span>Verifying Credentials...</span>
+                </>
+              ) : (
+                <span>Connect & Continue</span>
+              )}
+            </button>
+          </form>
+        </div>
 
-          {/* Jira API Token */}
-          <div className="form-group">
-            <label htmlFor="jiraToken">Jira API Token / Personal Access Token</label>
-            <div className="input-with-icon">
-              <span className="input-prefix-icon">
-                <Lock size={18} />
-              </span>
-              <input 
-                type={showPassword ? 'text' : 'password'} 
-                id="jiraToken" 
-                className="form-control has-prefix" 
-                placeholder="Paste your Jira API token here..."
-                value={jiraToken}
-                onChange={(e) => setJiraToken(e.target.value)}
-                required
-                autoComplete="current-password"
-              />
-              <button
-                type="button"
-                className="input-suffix-btn"
-                onClick={() => setShowPassword(!showPassword)}
-                title={showPassword ? 'Hide token' : 'Show token'}
-                aria-label={showPassword ? 'Hide token' : 'Show token'}
-              >
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
-            </div>
-            <div className="field-hint">
-              <span>For Jira Cloud, generate an API token in your Atlassian account</span>
-              <a 
-                href="https://id.atlassian.com/manage-profile/security/api-tokens" 
-                target="_blank" 
-                rel="noreferrer"
-              >
-                Create API Token <ExternalLink size={12} />
-              </a>
-            </div>
-          </div>
-
-          {/* Remember on PC Checkbox */}
-          <div className="remember-checkbox-group">
-            <input 
-              type="checkbox" 
-              id="rememberDetails"
-              checked={rememberDetails}
-              onChange={(e) => setRememberDetails(e.target.checked)}
-            />
-            <label htmlFor="rememberDetails">
-              Remember these credentials securely in this PC's browser
-            </label>
-          </div>
-
-          {/* Test & Connect Button */}
-          <button 
-            type="submit" 
-            className="btn" 
-            disabled={isTesting || !jiraUrl.trim() || !jiraToken.trim()}
-          >
-            {isTesting ? (
-              <>
-                <Loader2 className="spinner" size={20} />
-                <span>Authenticating with Jira...</span>
-              </>
-            ) : (
-              <>
-                <ShieldCheck size={20} />
-                <span>Test Connection & Continue ➔</span>
-              </>
-            )}
-          </button>
-        </form>
+        <div className="connection-panel-footer">
+          Your credentials remain securely on this machine and communicate directly with your Jira host.
+        </div>
       </div>
     </div>
   );

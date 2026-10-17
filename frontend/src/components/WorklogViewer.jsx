@@ -204,19 +204,19 @@ export function WorklogViewer({
 
   return (
     <div className="viewer-container">
-      {/* Date Range Filter Form */}
-      <form onSubmit={handleSubmit} className="viewer-filter-card">
-        <div className="viewer-filter-grid">
+      {/* Linear-style Filter Strip Form */}
+      <form onSubmit={handleSubmit} className="viewer-filter-strip">
+        <div className="viewer-filter-inputs">
           {/* Start Date */}
-          <div className="filter-group">
+          <div className="filter-input-col">
             <label htmlFor="startDate">
-              <Calendar size={14} />
+              <Calendar size={12} />
               Start Date
             </label>
             <input
               type="date"
               id="startDate"
-              className="filter-control"
+              className="filter-control-compact"
               value={startDate}
               onChange={(e) => {
                 setStartDate(e.target.value);
@@ -227,15 +227,15 @@ export function WorklogViewer({
           </div>
 
           {/* End Date */}
-          <div className="filter-group">
+          <div className="filter-input-col">
             <label htmlFor="endDate">
-              <Calendar size={14} />
+              <Calendar size={12} />
               End Date
             </label>
             <input
               type="date"
               id="endDate"
-              className="filter-control"
+              className="filter-control-compact"
               value={endDate}
               onChange={(e) => {
                 setEndDate(e.target.value);
@@ -246,96 +246,97 @@ export function WorklogViewer({
           </div>
 
           {/* Issue Key Filter (Optional) */}
-          <div className="filter-group">
+          <div className="filter-input-col">
             <label htmlFor="issueKey">
-              <Filter size={14} />
-              Issue Key <span style={{ fontWeight: 'normal' }}>(Optional)</span>
+              <Filter size={12} />
+              Issue Key (Opt)
             </label>
             <input
               type="text"
               id="issueKey"
-              className="filter-control"
+              className="filter-control-compact mono"
               placeholder="e.g. HIFDHPRO-1031"
               value={issueKey}
               onChange={(e) => setIssueKey(e.target.value.toUpperCase())}
             />
           </div>
-        </div>
 
-        {/* Quick Presets Row */}
-        <div className="presets-row">
-          <span className="presets-label">Quick Presets:</span>
-          
-          <button
-            type="button"
-            className={`preset-chip ${activePreset === 'today' ? 'active' : ''}`}
-            onClick={() => applyPreset('today')}
-          >
-            Today
-          </button>
+          <div className="filter-input-col" style={{ display: 'none' }} />
 
+          {/* Submit Action */}
           <button
-            type="button"
-            className={`preset-chip ${activePreset === 'yesterday' ? 'active' : ''}`}
-            onClick={() => applyPreset('yesterday')}
+            type="submit"
+            className="btn-primary"
+            disabled={isFetching || !startDate || !endDate}
           >
-            Yesterday
-          </button>
-
-          <button
-            type="button"
-            className={`preset-chip ${activePreset === 'last_7_days' ? 'active' : ''}`}
-            onClick={() => applyPreset('last_7_days')}
-          >
-            Last 7 Days
-          </button>
-
-          <button
-            type="button"
-            className={`preset-chip ${activePreset === 'this_month' ? 'active' : ''}`}
-            onClick={() => applyPreset('this_month')}
-          >
-            This Month
-          </button>
-
-          <button
-            type="button"
-            className={`preset-chip ${activePreset === 'last_30_days' ? 'active' : ''}`}
-            onClick={() => applyPreset('last_30_days')}
-          >
-            Last 30 Days
+            {isFetching ? (
+              <>
+                <RefreshCw size={13} className="spinner" />
+                <span>Fetching...</span>
+              </>
+            ) : (
+              <>
+                <Search size={13} />
+                <span>Fetch Logs</span>
+              </>
+            )}
           </button>
         </div>
 
-        {/* Bottom Options & Action Button */}
-        <div className="filter-bottom-row">
-          <label className="only-my-logs-toggle">
+        {/* Secondary Row: Quick Presets & Only My Logs Toggle */}
+        <div className="filter-secondary-row">
+          <div className="presets-group">
+            <span className="presets-label">Presets:</span>
+            
+            <button
+              type="button"
+              className={`preset-chip ${activePreset === 'today' ? 'active' : ''}`}
+              onClick={() => applyPreset('today')}
+            >
+              Today
+            </button>
+
+            <button
+              type="button"
+              className={`preset-chip ${activePreset === 'yesterday' ? 'active' : ''}`}
+              onClick={() => applyPreset('yesterday')}
+            >
+              Yesterday
+            </button>
+
+            <button
+              type="button"
+              className={`preset-chip ${activePreset === 'last_7_days' ? 'active' : ''}`}
+              onClick={() => applyPreset('last_7_days')}
+            >
+              Last 7 Days
+            </button>
+
+            <button
+              type="button"
+              className={`preset-chip ${activePreset === 'this_month' ? 'active' : ''}`}
+              onClick={() => applyPreset('this_month')}
+            >
+              This Month
+            </button>
+
+            <button
+              type="button"
+              className={`preset-chip ${activePreset === 'last_30_days' ? 'active' : ''}`}
+              onClick={() => applyPreset('last_30_days')}
+            >
+              Last 30 Days
+            </button>
+          </div>
+
+          <label className="my-logs-toggle">
             <input
               type="checkbox"
               checked={onlyMyLogs}
               onChange={(e) => setOnlyMyLogs(e.target.checked)}
             />
-            <span>Only fetch my worklogs (worklogAuthor = currentUser)</span>
+            <span>Only my worklogs (currentUser)</span>
           </label>
-
-          <button
-            type="submit"
-            className="btn-sm btn-primary-sm"
-            disabled={isFetching || !startDate || !endDate}
-            style={{ padding: '0.65rem 1.25rem', fontSize: '0.9rem' }}
-          >
-            {isFetching ? (
-              <>
-                <RefreshCw size={15} className="spinner" />
-                <span>Fetching Worklogs...</span>
-              </>
-            ) : (
-              <>
-                <Search size={15} />
-                <span>Fetch Worklogs from Jira</span>
-              </>
-            )}
-          </button>
         </div>
       </form>
 
@@ -456,65 +457,66 @@ export function WorklogViewer({
           )}
 
           {/* Results Table & Toolbar */}
-          <div className="preview-section" style={{ marginTop: '0' }}>
-            <div className="viewer-results-header">
-              <h3 className="viewer-results-title">
-                <CalendarDays size={20} color="var(--accent-primary)" />
+          <div className="table-wrapper">
+            <div className="viewer-table-toolbar">
+              <h3 className="viewer-table-title">
+                <CalendarDays size={15} color="var(--accent)" />
                 <span>
                   Worklog Entries ({filteredWorklogs.length} of {scopedWorklogs.length})
                 </span>
                 {selectedTicket && (
-                  <span style={{ fontSize: '0.82rem', color: '#a5b4fc', fontWeight: 'normal' }}>
-                    (Ticket: {selectedTicket})
+                  <span style={{ fontSize: '0.78rem', color: '#a5b4fc', fontWeight: 'normal' }}>
+                    · Ticket: {selectedTicket}
                   </span>
                 )}
                 {selectedDate && (
-                  <span style={{ fontSize: '0.82rem', color: '#818cf8', fontWeight: 'normal' }}>
-                    (Date: {selectedDate})
+                  <span style={{ fontSize: '0.78rem', color: '#818cf8', fontWeight: 'normal' }}>
+                    · Date: {selectedDate}
                   </span>
                 )}
               </h3>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <div className="viewer-table-actions">
                 <input
                   type="text"
                   className="viewer-search-input"
-                  placeholder="Search comment, ticket, author..."
+                  placeholder="Filter comment, ticket, user..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
 
-                {(selectedDate || selectedTicket) && (
+                {(selectedDate || selectedTicket || searchQuery) && (
                   <button
                     type="button"
                     className="filter-reset-btn"
                     onClick={handleClearAllFilters}
                   >
                     <X size={12} />
-                    Reset Filters
+                    Reset
                   </button>
                 )}
 
                 <button
                   type="button"
-                  className="btn-sm"
+                  className="btn-secondary"
+                  style={{ height: '30px', padding: '0 0.65rem', fontSize: '0.78rem' }}
                   onClick={onExportCSV}
                   title="Export these fetched worklogs to a CSV file"
                 >
                   <Download size={13} />
-                  <span>Export to CSV</span>
+                  <span>Export CSV</span>
                 </button>
               </div>
             </div>
 
             {/* Worklogs Table */}
-            <table className="preview-table">
+            <table className="data-table">
               <thead>
                 <tr>
-                  <th>Date</th>
-                  <th>Issue Key & Summary</th>
-                  <th>Time Spent</th>
-                  <th>Author</th>
+                  <th style={{ width: '120px' }}>Date</th>
+                  <th style={{ width: '260px' }}>Issue Key & Summary</th>
+                  <th style={{ width: '110px' }}>Time Spent</th>
+                  <th style={{ width: '160px' }}>Author</th>
                   <th>Description / Comment</th>
                 </tr>
               </thead>
@@ -525,12 +527,12 @@ export function WorklogViewer({
                   return (
                     <tr key={wl.id || idx}>
                       <td>
-                        <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>
+                        <span style={{ fontWeight: 500, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)', fontSize: '0.8rem' }}>
                           {wl.date || '—'}
                         </span>
                       </td>
                       <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
                           <button
                             type="button"
                             className={`interactive-issue-chip ${isTicketSelected ? 'active' : ''}`}
@@ -546,7 +548,7 @@ export function WorklogViewer({
                               href={`${baseUrl}/browse/${encodeURIComponent(wl.issueId)}`}
                               target="_blank"
                               rel="noreferrer"
-                              className="issue-link"
+                              className="ticket-jira-link"
                               title="Open issue in Jira"
                             >
                               <ExternalLink size={12} />
@@ -561,19 +563,19 @@ export function WorklogViewer({
                         )}
                       </td>
                       <td>
-                        <span className="daily-time-badge" style={{ fontSize: '0.82rem' }}>
+                        <span className="time-tag">
                           {wl.timeSpent || '0m'}
                         </span>
                       </td>
                       <td>
-                        <span className="author-badge">
-                          <User size={13} color="#94a3b8" />
-                          {wl.author?.displayName || wl.author?.emailAddress || 'User'}
-                        </span>
+                        <div className="author-cell">
+                          <User size={12} color="var(--text-muted)" />
+                          <span>{wl.author?.displayName || wl.author?.emailAddress || 'User'}</span>
+                        </div>
                       </td>
                       <td>
-                        <span style={{ color: '#cbd5e1', fontSize: '0.86rem' }}>
-                          {wl.comment || <em style={{ color: '#64748b' }}>No comment</em>}
+                        <span style={{ color: 'var(--text-primary)', fontSize: '0.82rem' }}>
+                          {wl.comment || <em style={{ color: 'var(--text-muted)' }}>No description</em>}
                         </span>
                       </td>
                     </tr>
@@ -583,7 +585,7 @@ export function WorklogViewer({
               <tfoot>
                 <tr>
                   <td colSpan="2">
-                    <strong>
+                    <span style={{ fontWeight: 500, color: 'var(--text-secondary)' }}>
                       Total ({selectedTicket && selectedDate 
                         ? `${selectedTicket} on ${selectedDate}` 
                         : selectedTicket 
@@ -591,19 +593,19 @@ export function WorklogViewer({
                         : selectedDate 
                         ? selectedDate 
                         : `All ${ticketSummary.totalTickets} Tickets`})
-                    </strong>
+                    </span>
                   </td>
                   <td>
-                    <strong style={{ color: '#818cf8', fontSize: '0.98rem' }}>
+                    <span className="time-tag" style={{ color: '#a5b4fc', borderColor: 'var(--accent-border)' }}>
                       {formatSecondsToHuman(filteredTotalSeconds)}
-                    </strong>
-                    <span style={{ color: 'var(--text-secondary)', fontSize: '0.78rem', marginLeft: '6px' }}>
+                    </span>
+                    <span style={{ color: 'var(--text-muted)', fontSize: '0.74rem', marginLeft: '6px' }}>
                       ({formatSecondsToDecimalHours(filteredTotalSeconds)})
                     </span>
                   </td>
-                  <td colSpan="2">
-                    <span style={{ color: 'var(--text-secondary)', fontSize: '0.84rem' }}>
-                      {filteredWorklogs.length} worklog{filteredWorklogs.length === 1 ? '' : 's'}
+                  <td colSpan="2" style={{ textAlign: 'right' }}>
+                    <span style={{ color: 'var(--text-secondary)', fontSize: '0.78rem' }}>
+                      {filteredWorklogs.length} worklog {filteredWorklogs.length === 1 ? 'entry' : 'entries'}
                     </span>
                   </td>
                 </tr>

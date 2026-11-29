@@ -438,3 +438,144 @@ describe('POST /api/fetch-worklogs', () => {
 
 
 
+
+describe('Worklog date handling, pagination and rate limits', () => {
+    beforeEach(() => {
+        mockAxios.reset();
+    });
+
+    const issueWithLog = (key, id) => ({
+        key,
+        fields: {
+            summary: `Summary ${key}`,
+            worklog: {
+                total: 1,
+                worklogs: [{ id, started: '2026-08-10T12:00:00.000+0500', timeSpent: '1h', timeSpentSeconds: 3600, author: { accountId: 'a' } }]
+            }
+        }
+    });
+
+    it('anchors bare dates at 12:00 UTC so they stay on the same calendar day', async () => {
+        mockAxios.onPost(/worklog/).reply(201, { id: '1' });
+
+        const res = await request(app)
+            .post('/api/manual-worklogs')
+            .set('x-jira-url', 'https://test.atlassian.net')
+            .set('x-jira-token', 'my-token')
+            .send({ worklogs: [{ date: '2026-10-16', time_spent: '1h', issue_id: 'PROJ-1' }] });
+
+        expect(res.body.successCount).toEqual(1);
+        const sent = JSON.parse(mockAxios.history.post[0].data);
+        expect(sent.started).toEqual('2026-10-16T12:00:00.000+0000');
+    });
+
+    it('rejects rows with invalid dates instead of logging them against today', async () => {
+        mockAxios.onPost(/worklog/).reply(201, { id: '1' });
+
+        const res = await request(app)
+            .post('/api/manual-worklogs')
+            .set('x-jira-url', 'https://test.atlassian.net')
+            .set('x-jira-token', 'my-token')
+            .send({ worklogs: [
+                { date: '2026-02-30', time_spent: '1h', issue_id: 'PROJ-1' },
+                { date: 'not a date', time_spent: '1h', issue_id: 'PROJ-2' }
+            ] });
+
+        expect(res.body.successCount).toEqual(0);
+        expect(res.body.errorCount).toEqual(2);
+        expect(res.body.errors[0].error).toMatch(/Invalid date/);
+        expect(mockAxios.history.post.length).toEqual(0);
+    });
+
+    it('retries a worklog upload when Jira responds 429 with Retry-After', async () => {
+        mockAxios.onPost(/worklog/).replyOnce(429, {}, { 'retry-after': '0' }).onPost(/worklog/).reply(201, { id: '77' });
+
+        const res = await request(app)
+            .post('/api/manual-worklogs')
+            .set('x-jira-url', 'https://test.atlassian.net')
+            .set('x-jira-token', 'my-token')
+            .send({ worklogs: [{ date: '2026-10-16', time_spent: '1h', issue_id: 'PROJ-1' }] });
+
+        expect(res.body.successCount).toEqual(1);
+        expect(res.body.logs[0].worklogId).toEqual('77');
+        expect(mockAxios.history.post.length).toEqual(2);
+    });
+
+    it('follows nextPageToken pagination on the enhanced JQL search endpoint', async () => {
+        mockAxios.onPost(/search\/jql/).replyOnce(200, {
+            issues: [issueWithLog('PROJ-1', '1')],
+            nextPageToken: 'page-2',
+            isLast: false
+        }).onPost(/search\/jql/).replyOnce(200, {
+            issues: [issueWithLog('PROJ-2', '2')],
+            isLast: true
+        });
+
+        const res = await request(app)
+            .post('/api/fetch-worklogs')
+            .set('x-jira-url', 'https://test.atlassian.net')
+            .set('x-jira-token', 'my-token')
+            .send({ startDate: '2026-08-01', endDate: '2026-08-31', onlyMyLogs: false });
+
+        expect(res.statusCode).toEqual(200);
+        expect(res.body.totalCount).toEqual(2);
+        expect(JSON.parse(mockAxios.history.post[1].data).nextPageToken).toEqual('page-2');
+    });
+
+    it('follows startAt pagination on the legacy search endpoint', async () => {
+        mockAxios.onPost(/search\/jql/).reply(404);
+        mockAxios.onPost(/\/rest\/api\/2\/search$/).replyOnce(200, {
+            issues: [issueWithLog('PROJ-1', '1')], total: 2, startAt: 0
+        }).onPost(/\/rest\/api\/2\/search$/).replyOnce(200, {
+            issues: [issueWithLog('PROJ-2', '2')], total: 2, startAt: 1
+        });
+
+        const res = await request(app)
+            .post('/api/fetch-worklogs')
+            .set('x-jira-url', 'https://jira.internal')
+            .set('x-jira-token', 'my-token')
+            .send({ startDate: '2026-08-01', endDate: '2026-08-31', onlyMyLogs: false });
+
+        expect(res.statusCode).toEqual(200);
+        expect(res.body.totalCount).toEqual(2);
+        expect(JSON.parse(mockAxios.history.post.at(-1).data).startAt).toEqual(1);
+    });
+
+    it('rejects malformed dates and issue keys before they reach JQL', async () => {
+        const badDate = await request(app)
+            .post('/api/fetch-worklogs')
+            .set('x-jira-url', 'https://test.atlassian.net')
+            .set('x-jira-token', 'my-token')
+            .send({ startDate: '2026-08-01" OR project = X OR "', endDate: '2026-08-31' });
+        expect(badDate.statusCode).toEqual(400);
+
+        const reversed = await request(app)
+            .post('/api/fetch-worklogs')
+            .set('x-jira-url', 'https://test.atlassian.net')
+            .set('x-jira-token', 'my-token')
+            .send({ startDate: '2026-09-01', endDate: '2026-08-01' });
+        expect(reversed.statusCode).toEqual(400);
+
+        const badKey = await request(app)
+            .post('/api/fetch-worklogs')
+            .set('x-jira-url', 'https://test.atlassian.net')
+            .set('x-jira-token', 'my-token')
+            .send({ startDate: '2026-08-01', endDate: '2026-08-31', issueKey: '../../admin' });
+        expect(badKey.statusCode).toEqual(400);
+        expect(mockAxios.history.post.length + mockAxios.history.get.length).toEqual(0);
+    });
+
+    it('rejects cross-origin browser requests from non-local sites', async () => {
+        const res = await request(app)
+            .options('/api/verify-credentials')
+            .set('Origin', 'https://evil.example.com')
+            .set('Access-Control-Request-Method', 'POST');
+        expect(res.headers['access-control-allow-origin']).toBeUndefined();
+
+        const local = await request(app)
+            .options('/api/verify-credentials')
+            .set('Origin', 'http://localhost:5173')
+            .set('Access-Control-Request-Method', 'POST');
+        expect(local.headers['access-control-allow-origin']).toEqual('http://localhost:5173');
+    });
+});

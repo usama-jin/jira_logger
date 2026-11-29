@@ -12,7 +12,7 @@ import {
   Calendar,
   Check
 } from 'lucide-react';
-import { parseTimeToSeconds, formatSecondsToHuman } from '../utils/timeUtils.js';
+import { parseTimeToSeconds, formatSecondsToHuman, toLocalDateString } from '../utils/timeUtils.js';
 import { DailyTimeSummary } from './DailyTimeSummary.jsx';
 import './ManualLogger.css';
 
@@ -28,7 +28,7 @@ export function ManualLogger({
   isSubmitted,
   onResetSubmitted 
 }) {
-  const getTodayString = () => new Date().toISOString().split('T')[0];
+  const getTodayString = () => toLocalDateString();
 
   const handleAddRow = () => {
     if (isSubmitted && onResetSubmitted) onResetSubmitted();

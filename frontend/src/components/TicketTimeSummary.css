@@ -60,13 +60,13 @@
   background: var(--bg-surface-hover);
   border-color: var(--accent-border);
   transform: translateY(-1px);
-  box-shadow: 0 4px 14px rgba(5, 15, 36, 0.06);
+  box-shadow: 0 4px 14px rgb(var(--shadow-rgb) / 0.06);
 }
 
 .ticket-card.active {
   border-color: var(--accent);
   background: var(--bg-surface-active);
-  box-shadow: 0 4px 14px rgba(255, 142, 41, 0.2);
+  box-shadow: 0 4px 14px rgb(var(--accent-rgb) / 0.2);
 }
 
 .ticket-card.expanded {
@@ -207,7 +207,7 @@
   background: #FFE8D1;
   border-color: var(--accent);
   transform: translateY(-1px);
-  box-shadow: 0 2px 6px rgba(255, 142, 41, 0.2);
+  box-shadow: 0 2px 6px rgb(var(--accent-rgb) / 0.2);
 }
 
 /* ==========================================================================
@@ -223,7 +223,7 @@
   width: 100vw;
   height: 100vh;
   z-index: 100000;
-  background: rgba(5, 15, 36, 0.55);
+  background: var(--overlay-backdrop);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   display: flex;
@@ -246,10 +246,10 @@
 .ticket-modal-dialog {
   position: relative;
   z-index: 100001;
-  background: var(--bg-surface, #FFFFFF);
-  border: 1px solid rgba(226, 232, 240, 0.9);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg, 16px);
-  box-shadow: 0 25px 50px -12px rgba(5, 15, 36, 0.28), 0 0 0 1px rgba(255, 142, 41, 0.08);
+  box-shadow: 0 25px 50px -12px rgb(var(--shadow-rgb) / 0.28), 0 0 0 1px rgb(var(--accent-rgb) / 0.08);
   width: 100%;
   max-width: 660px;
   max-height: 88vh;
@@ -374,7 +374,7 @@
 .ticket-modal-log-item:hover {
   border-color: var(--accent-border);
   background: var(--bg-surface-active);
-  box-shadow: 0 2px 8px rgba(5, 15, 36, 0.04);
+  box-shadow: 0 2px 8px rgb(var(--shadow-rgb) / 0.04);
 }
 
 .ticket-log-top {

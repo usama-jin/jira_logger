@@ -4,6 +4,26 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#FFFFFF" />
+    <script>
+      // Apply the saved theme before first paint so dark-mode users never see a light flash.
+      // Keep in sync with THEME_STORAGE_KEY / THEME_BROWSER_COLORS in src/App.jsx.
+      (function () {
+        var pref = 'system';
+        try { pref = localStorage.getItem('jira_app_theme') || 'system'; } catch (e) {}
+        var dark = pref === 'dark' ||
+          (pref !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        var theme = dark ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', theme);
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#191c24' : '#FFFFFF');
+      })();
+    </script>
+    <style>
+      /* Canvas colour before the app stylesheet loads */
+      html { background: #FFF9F5; }
+      html[data-theme='dark'] { background: #000000; }
+    </style>
     <title>Jira Logger — Dashboard</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

@@ -114,13 +114,13 @@
   background: var(--bg-surface-hover);
   border-color: var(--accent-border);
   transform: translateY(-1px);
-  box-shadow: 0 4px 14px rgba(5, 15, 36, 0.06);
+  box-shadow: 0 4px 14px rgb(var(--shadow-rgb) / 0.06);
 }
 
 .daily-card.active {
   border-color: var(--accent);
   background: var(--bg-surface-active);
-  box-shadow: 0 4px 14px rgba(255, 142, 41, 0.2);
+  box-shadow: 0 4px 14px rgb(var(--accent-rgb) / 0.2);
 }
 
 .daily-card-top {
@@ -226,7 +226,7 @@
 .daily-issue-chip.active {
   background: var(--accent-gradient);
   border-color: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .filter-reset-btn {

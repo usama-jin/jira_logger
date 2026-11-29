@@ -19,7 +19,9 @@ import {
   ArrowUpRight,
   Plus,
   Sun,
-  Moon 
+  Moon,
+  Monitor,
+  RotateCcw
 } from 'lucide-react';
 import Papa from 'papaparse';
 import { useToast } from './components/ToastContext.jsx';
@@ -28,14 +30,45 @@ import { ManualLogger } from './components/ManualLogger.jsx';
 import { ConnectionScreen } from './components/ConnectionScreen.jsx';
 import { WorklogViewer } from './components/WorklogViewer.jsx';
 import { 
-  calculateDailyTotals, 
-  parseTimeToSeconds, 
-  formatSecondsToHuman 
+  calculateDailyTotals,
+  parseTimeToSeconds,
+  formatSecondsToHuman,
+  toLocalDateString,
+  isValidWorklogDate
 } from './utils/timeUtils.js';
 import './index.css';
 
 const STORAGE_KEY = 'jira_saved_credentials';
-const getTodayString = () => new Date().toISOString().split('T')[0];
+
+// Keep these in sync with the pre-paint script in index.html
+const THEME_STORAGE_KEY = 'jira_app_theme';
+const DARK_QUERY = '(prefers-color-scheme: dark)';
+const THEME_ORDER = ['light', 'dark', 'system'];
+const THEME_BROWSER_COLORS = { light: '#FFFFFF', dark: '#191c24' };
+
+function getStoredThemePreference() {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if (THEME_ORDER.includes(saved)) return saved;
+  } catch {
+    // ignore
+  }
+  return 'system';
+}
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_BROWSER_COLORS[theme]);
+}
+const getTodayString = () => toLocalDateString();
+
+// Returns a short reason when a row can't be submitted, or null when it's ready
+function getRowProblem(row) {
+  if (!row.issue_id || !row.issue_id.trim()) return 'No Key';
+  if (parseTimeToSeconds(row.time_spent) <= 0) return 'Bad Time';
+  if (!isValidWorklogDate(row.date)) return 'Bad Date';
+  return null;
+}
 
 function getStoredCredentials() {
   try {
@@ -83,26 +116,46 @@ function App() {
   // Active Screen: 'csv', 'manual', or 'fetch'
   const [uploadMode, setUploadMode] = useState('csv');
 
-  // Theme State: 'light' (Elegent) or 'dark' (Corona)
-  const [theme, setTheme] = useState(() => {
-    try {
-      const saved = localStorage.getItem('jira_app_theme');
-      if (saved === 'dark' || saved === 'light') return saved;
-      return 'light';
-    } catch {
-      return 'light';
-    }
-  });
+  // Theme preference: 'light' (Elegent), 'dark' (Corona) or 'system' (follow the OS)
+  const [themePreference, setThemePreference] = useState(getStoredThemePreference);
+  const [systemPrefersDark, setSystemPrefersDark] = useState(
+    () => window.matchMedia?.(DARK_QUERY).matches ?? false
+  );
+  const theme = themePreference === 'system'
+    ? (systemPrefersDark ? 'dark' : 'light')
+    : themePreference;
 
-  // Apply theme to document data-theme attribute & sync storage
+  // Track OS light/dark changes live so 'system' mode follows them without a reload
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
+    const mq = window.matchMedia?.(DARK_QUERY);
+    if (!mq) return;
+    const handleChange = (e) => setSystemPrefersDark(e.matches);
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, []);
+
+  // Apply theme to the document (index.html already set it before first paint) & sync storage
+  useEffect(() => {
+    applyTheme(theme);
     try {
-      localStorage.setItem('jira_app_theme', theme);
+      localStorage.setItem(THEME_STORAGE_KEY, themePreference);
     } catch {
       // ignore
     }
-  }, [theme]);
+  }, [theme, themePreference]);
+
+  // Crossfade colours only for user-initiated switches, never on initial load
+  const themeSwitchTimer = useRef(null);
+  const startThemeCrossfade = () => {
+    const root = document.documentElement;
+    root.classList.add('theme-switching');
+    clearTimeout(themeSwitchTimer.current);
+    themeSwitchTimer.current = setTimeout(() => root.classList.remove('theme-switching'), 350);
+  };
+  const changeThemePreference = (next) => {
+    startThemeCrossfade();
+    setThemePreference(next);
+  };
 
   // CSV State
   const [file, setFile] = useState(null);
@@ -110,7 +163,8 @@ function App() {
   const [selectedFilterDate, setSelectedFilterDate] = useState(null);
   const [showOnlyInvalidCsv, setShowOnlyInvalidCsv] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  
+  const [isCsvSubmitted, setIsCsvSubmitted] = useState(false);
+
   // Storage key for manual rows draft persistence
   const MANUAL_DRAFT_KEY = 'jira_logger_manual_rows_draft';
 
@@ -195,11 +249,7 @@ function App() {
       rows = rows.filter((r) => (r.date?.trim() || 'Unspecified Date') === selectedFilterDate);
     }
     if (showOnlyInvalidCsv) {
-      rows = rows.filter((r) => {
-        const hasKey = Boolean(r.issue_id && r.issue_id.trim());
-        const hasTime = parseTimeToSeconds(r.time_spent) > 0;
-        return !hasKey || !hasTime;
-      });
+      rows = rows.filter((r) => getRowProblem(r) !== null);
     }
     return rows;
   }, [previewData, selectedFilterDate, showOnlyInvalidCsv]);
@@ -222,9 +272,7 @@ function App() {
     let validCount = 0;
     let invalidCount = 0;
     previewData.forEach((row) => {
-      const hasKey = Boolean(row.issue_id && row.issue_id.trim());
-      const hasTime = parseTimeToSeconds(row.time_spent) > 0;
-      if (hasKey && hasTime) {
+      if (getRowProblem(row) === null) {
         validCount++;
       } else {
         invalidCount++;
@@ -237,6 +285,18 @@ function App() {
       allValid: invalidCount === 0
     };
   }, [previewData]);
+
+  // Alt+T cycles Elegent → Corona → System (works on the connection screen too)
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyT') {
+        e.preventDefault();
+        changeThemePreference(THEME_ORDER[(THEME_ORDER.indexOf(themePreference) + 1) % THEME_ORDER.length]);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [themePreference]);
 
   // Global Keyboard Shortcuts (Alt+1, Alt+2, Alt+3)
   useEffect(() => {
@@ -301,7 +361,7 @@ function App() {
     setIsTestingCredentials(true);
 
     try {
-      const response = await axios.post('http://localhost:3001/api/verify-credentials', {
+      const response = await axios.post('/api/verify-credentials', {
         jiraUrl: trimmedUrl,
         jiraEmail: trimmedEmail,
         jiraToken: trimmedToken
@@ -373,6 +433,8 @@ function App() {
       header: true,
       skipEmptyLines: true,
       complete: (results) => {
+        setIsCsvSubmitted(false);
+        setUploadResult(null);
         if (!results.data || results.data.length === 0) {
           setPreviewData([]);
           setSelectedFilterDate(null);
@@ -529,6 +591,9 @@ function App() {
       });
     } else if (data.successCount > 0) {
       // Complete success
+      if (uploadMode === 'csv') {
+        setIsCsvSubmitted(true);
+      }
       if (uploadMode === 'manual' && data.errorCount === 0) {
         setIsManualSubmitted(true);
         try {
@@ -608,9 +673,53 @@ function App() {
     });
   };
 
+  // After a partial failure the successful rows are already in Jira; resubmitting the
+  // whole batch would log them twice, so make the user confirm that explicitly
+  const confirmResubmitAfterPartial = () => {
+    if (!uploadResult || uploadResult.successCount === 0 || uploadResult.errorCount === 0) return true;
+    return window.confirm(
+      `${uploadResult.successCount} row(s) from the last upload were already logged to Jira. ` +
+      'Submitting again will log them a second time.\n\n' +
+      'Tip: use "Keep Only Failed Rows" in the Upload Summary instead.\n\nSubmit anyway?'
+    );
+  };
+
+  // Drop the rows that succeeded so only the failed ones remain to fix and resubmit
+  const handleKeepFailedRows = () => {
+    if (!uploadResult?.errors?.length) return;
+    const sourceRows = uploadMode === 'csv' ? previewData : manualRows;
+    const failedRows = uploadResult.errors
+      .map((err) => sourceRows[err.row - 1])
+      .filter(Boolean);
+
+    if (uploadMode === 'csv') {
+      setPreviewData(failedRows);
+      setSelectedFilterDate(null);
+      setShowOnlyInvalidCsv(false);
+    } else {
+      setManualRows(failedRows.map((row, i) => ({ ...row, id: `${Date.now()}-${i}` })));
+      setManualFilterDate(null);
+      setIsManualSubmitted(false);
+    }
+    setUploadResult(null);
+    setError(null);
+    toast.info('Failed Rows Kept', `${failedRows.length} failed row(s) are ready to fix and resubmit. Successful rows were removed.`, {
+      category: 'Retry'
+    });
+  };
+
   // Submit CSV file upload
   const handleCsvSubmit = async (e) => {
     e.preventDefault();
+
+    if (isCsvSubmitted) {
+      toast.info('Already Submitted', 'This CSV has already been logged to Jira. Choose a new file to submit another batch.', {
+        category: 'Duplicate Prevention'
+      });
+      return;
+    }
+    if (!confirmResubmitAfterPartial()) return;
+
     setError(null);
     setUploadResult(null);
 
@@ -635,13 +744,15 @@ function App() {
     }
 
     setIsUploading(true);
-    const formData = new FormData();
-    formData.append('file', file);
 
     try {
-      const response = await axios.post('http://localhost:3001/api/upload-worklogs', formData, {
+      // Send the parsed preview rows (not the raw file) so what's uploaded is exactly what
+      // was validated, and so "keep only failed rows" can resubmit a subset
+      const response = await axios.post('/api/manual-worklogs', {
+        worklogs: previewData
+      }, {
         headers: {
-          'Content-Type': 'multipart/form-data',
+          'Content-Type': 'application/json',
           'x-jira-url': jiraUrl.trim(),
           'x-jira-email': jiraEmail.trim(),
           'x-jira-token': jiraToken.trim()
@@ -662,15 +773,16 @@ function App() {
 
   // Submit Manual worklog rows directly (No CSV needed!)
   const handleManualSubmit = async () => {
-    setError(null);
-    setUploadResult(null);
-
     if (isManualSubmitted) {
       toast.info('Already Submitted', 'These worklogs have already been logged to Jira. Add a new row or edit entries to submit another batch.', {
         category: 'Duplicate Prevention'
       });
       return;
     }
+    if (!confirmResubmitAfterPartial()) return;
+
+    setError(null);
+    setUploadResult(null);
 
     if (!manualRows || manualRows.length === 0) {
       const msg = 'Please add at least one worklog row to upload.';
@@ -712,12 +824,22 @@ function App() {
         });
         return;
       }
+
+      if (!isValidWorklogDate(row.date)) {
+        const msg = `Row ${i + 1} has an invalid date: "${row.date}".`;
+        setError(msg);
+        toast.error('Invalid Date', msg, {
+          category: 'Row Validation',
+          detail: 'Use a real calendar date in YYYY-MM-DD format.'
+        });
+        return;
+      }
     }
 
     setIsUploading(true);
 
     try {
-      const response = await axios.post('http://localhost:3001/api/manual-worklogs', {
+      const response = await axios.post('/api/manual-worklogs', {
         worklogs: manualRows
       }, {
         headers: {
@@ -747,7 +869,7 @@ function App() {
     setError(null);
 
     try {
-      const response = await axios.post('http://localhost:3001/api/fetch-worklogs', {
+      const response = await axios.post('/api/fetch-worklogs', {
         startDate,
         endDate,
         issueKey,
@@ -771,6 +893,14 @@ function App() {
       const data = response.data;
       const logs = data.worklogs || [];
       setFetchedWorklogs(logs);
+
+      if (data.warnings?.length) {
+        toast.warning('Results May Be Incomplete', data.warnings[0], {
+          category: 'Jira Fetch Warning',
+          detail: data.warnings.length > 1 ? data.warnings.join(' • ') : undefined,
+          duration: 9000
+        });
+      }
 
       if (logs.length > 0) {
         toast.success(
@@ -953,13 +1083,15 @@ ${today},"Code review and team engineering sync",45m,PROJ-103`;
         </div>
 
         <div className="top-nav-right">
-          {/* Theme Switcher: Elegent Light vs Corona Dark */}
-          <div className="theme-switcher" role="group" aria-label="Theme switcher">
+          {/* Theme Switcher: Elegent Light / Corona Dark / follow the OS (Alt+T cycles) */}
+          <div className="theme-switcher" role="radiogroup" aria-label="Theme">
             <button
               type="button"
-              className={`theme-switch-btn ${theme === 'light' ? 'active' : ''}`}
-              onClick={() => setTheme('light')}
-              title="Switch to Elegent (Light Theme)"
+              role="radio"
+              aria-checked={themePreference === 'light'}
+              className={`theme-switch-btn ${themePreference === 'light' ? 'active' : ''}`}
+              onClick={() => changeThemePreference('light')}
+              title="Elegent light theme (Alt+T to cycle)"
               aria-label="Elegent light theme"
             >
               <Sun size={13} />
@@ -967,13 +1099,27 @@ ${today},"Code review and team engineering sync",45m,PROJ-103`;
             </button>
             <button
               type="button"
-              className={`theme-switch-btn ${theme === 'dark' ? 'active' : ''}`}
-              onClick={() => setTheme('dark')}
-              title="Switch to Corona (Dark Theme)"
+              role="radio"
+              aria-checked={themePreference === 'dark'}
+              className={`theme-switch-btn ${themePreference === 'dark' ? 'active' : ''}`}
+              onClick={() => changeThemePreference('dark')}
+              title="Corona dark theme (Alt+T to cycle)"
               aria-label="Corona dark theme"
             >
               <Moon size={13} />
               <span className="theme-switch-label">Corona</span>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={themePreference === 'system'}
+              className={`theme-switch-btn ${themePreference === 'system' ? 'active' : ''}`}
+              onClick={() => changeThemePreference('system')}
+              title={`Match your system setting (currently ${systemPrefersDark ? 'dark' : 'light'}) (Alt+T to cycle)`}
+              aria-label="Match system theme"
+            >
+              <Monitor size={13} />
+              <span className="theme-switch-label">System</span>
             </button>
           </div>
 
@@ -1195,7 +1341,7 @@ ${today},"Code review and team engineering sync",45m,PROJ-103`;
                             style={{ 
                               cursor: 'pointer', 
                               border: showOnlyInvalidCsv ? '1px solid var(--warning-text)' : '1px solid var(--warning-border)',
-                              background: showOnlyInvalidCsv ? 'rgba(245, 158, 11, 0.25)' : undefined
+                              background: showOnlyInvalidCsv ? 'rgb(var(--warning-rgb) / 0.25)' : undefined
                             }}
                             title={showOnlyInvalidCsv ? 'Click to show all rows' : 'Click to filter and show only invalid rows'}
                           >
@@ -1263,11 +1409,12 @@ ${today},"Code review and team engineering sync",45m,PROJ-103`;
                           {displayedCsvRows.map((row, idx) => {
                             const hasKey = Boolean(row.issue_id && row.issue_id.trim());
                             const hasTime = parseTimeToSeconds(row.time_spent) > 0;
-                            const isValid = hasKey && hasTime;
+                            const problem = getRowProblem(row);
+                            const isValid = problem === null;
 
                             return (
-                              <tr key={idx} style={{ backgroundColor: !isValid ? 'rgba(239, 68, 68, 0.05)' : undefined }}>
-                                <td style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--font-size-base)', color: 'var(--text-secondary)' }}>
+                              <tr key={idx} style={{ backgroundColor: !isValid ? 'rgb(var(--error-rgb) / 0.06)' : undefined }}>
+                                <td style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--font-size-base)', color: problem === 'Bad Date' ? 'var(--error-text)' : 'var(--text-secondary)' }}>
                                   {row.date || '—'}
                                 </td>
                                 <td>
@@ -1304,7 +1451,7 @@ ${today},"Code review and team engineering sync",45m,PROJ-103`;
                                   ) : (
                                     <span className="row-status-pill invalid">
                                       <AlertCircle size={12} />
-                                      {!hasKey ? 'No Key' : 'Bad Time'}
+                                      {problem}
                                     </span>
                                   )}
                                 </td>
@@ -1355,12 +1502,17 @@ ${today},"Code review and team engineering sync",45m,PROJ-103`;
                         type="button"
                         className="btn-primary"
                         onClick={handleCsvSubmit}
-                        disabled={isUploading || !file || previewData.length === 0}
+                        disabled={isUploading || isCsvSubmitted || !file || previewData.length === 0}
                       >
                         {isUploading ? (
                           <>
                             <Loader2 className="spinner" size={14} />
                             <span>Uploading to Jira...</span>
+                          </>
+                        ) : isCsvSubmitted ? (
+                          <>
+                            <Check size={14} />
+                            <span>Imported to Jira</span>
                           </>
                         ) : (
                           <>
@@ -1449,6 +1601,18 @@ ${today},"Code review and team engineering sync",45m,PROJ-103`;
                     <Search size={14} />
                     <span>View in Worklog History</span>
                   </button>
+
+                  {uploadResult.errorCount > 0 && uploadResult.successCount > 0 && (
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={handleKeepFailedRows}
+                      title="Remove the rows that were logged successfully so you can fix and resubmit only the failures"
+                    >
+                      <RotateCcw size={14} />
+                      <span>Keep Only Failed Rows ({uploadResult.errorCount})</span>
+                    </button>
+                  )}
 
                   {uploadMode === 'manual' ? (
                     <button

@@ -189,7 +189,7 @@ function ToastItem({ toast, onDismiss }) {
                 onClick={handleCopy}
                 title="Copy error information to clipboard"
               >
-                {copied ? <Check size={13} color="#10b981" /> : <Copy size={13} />}
+                {copied ? <Check size={13} style={{ color: 'var(--success-text)' }} /> : <Copy size={13} />}
                 <span>{copied ? 'Copied Details' : 'Copy Error Details'}</span>
               </button>
             )}

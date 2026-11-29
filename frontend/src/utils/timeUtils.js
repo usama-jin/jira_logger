@@ -3,6 +3,36 @@
  */
 
 /**
+ * Formats a Date as YYYY-MM-DD in the user's local timezone.
+ * (toISOString() uses UTC, which gives yesterday's date in the early hours east of UTC.)
+ *
+ * @param {Date} [date]
+ * @returns {string}
+ */
+export function toLocalDateString(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * True when the value is empty (Jira will use "now") or a date the backend can submit.
+ * Mirrors the backend: YYYY-MM-DD must be a real calendar date; other formats must parse.
+ *
+ * @param {string} dateStr
+ * @returns {boolean}
+ */
+export function isValidWorklogDate(dateStr) {
+  const trimmed = (dateStr || '').trim();
+  if (!trimmed) return true;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return !isNaN(new Date(trimmed).getTime());
+  const [y, m, d] = trimmed.split('-').map(Number);
+  const check = new Date(Date.UTC(y, m - 1, d));
+  return check.getUTCMonth() === m - 1 && check.getUTCDate() === d;
+}
+
+/**
  * Parses various time representations into total seconds.
  * Supported formats:
  * - Jira format: "1d 2h 30m 15s", "1h 30m", "45m", "2h", "1.5h"

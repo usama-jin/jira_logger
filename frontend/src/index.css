@@ -21,8 +21,8 @@
   /* Elegent Typography Colors (ZC & Ji scale) */
   --text-primary: #050F24;       /* Deep midnight slate navy (ZC[500]) */
   --text-secondary: #575E6A;     /* Balanced slate gray (Ji[600]) */
-  --text-muted: #848B96;         /* Muted neutral gray (Ji[400]) */
-  --text-dim: #A8AEB8;           /* Subtle metadata gray (Ji[300]) */
+  --text-muted: #6E7580;         /* Muted neutral gray, 4.6:1 on white (WCAG AA) */
+  --text-dim: #8A919C;           /* Subtle metadata gray, 3.2:1 on white */
 
   /* Elegent Palette Colors (ay, sy, uy, cy, Gn, Fw) */
   --accent: #FF8E29;             /* Elegent signature primary orange (ay[500]) */
@@ -93,6 +93,20 @@
   --shadow-lg: 0 14px 34px rgba(5, 15, 36, 0.1), 0 4px 10px rgba(5, 15, 36, 0.04);
   --shadow-primary: 0 4px 14px rgba(255, 142, 41, 0.32);
 
+  /* Theme-aware channels: use as rgb(var(--accent-rgb) / 0.2) so tints follow the theme */
+  --accent-rgb: 255 142 41;
+  --success-rgb: 39 208 149;
+  --warning-rgb: 245 158 11;
+  --error-rgb: 245 79 95;
+  --ink-rgb: 5 15 36;            /* Subtle overlay tint for chips, hovers and dividers */
+  --shadow-rgb: 5 15 36;         /* Shadow colour */
+
+  --accent-gradient-hover: linear-gradient(135deg, #FF993E 0%, #E67919 100%);
+  --on-accent: #ffffff;          /* Text/icons on accent backgrounds */
+  --focus-ring: 0 0 0 3px rgb(var(--accent-rgb) / 0.18);
+  --overlay-backdrop: rgb(5 15 36 / 0.55);
+  --theme-transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease, fill 0.25s ease, box-shadow 0.25s ease;
+
   color-scheme: light;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -124,8 +138,8 @@
   /* Corona Typography Colors */
   --text-primary: #ffffff;       /* Pure white text */
   --text-secondary: #a7afb7;     /* Corona secondary text */
-  --text-muted: #6c7293;         /* Corona signature muted slate */
-  --text-dim: #4e5561;           /* Very muted text */
+  --text-muted: #8b91b0;         /* Corona muted slate, lifted to 5.5:1 on cards (WCAG AA) */
+  --text-dim: #6b7385;           /* Very muted text, 3.6:1 on cards */
 
   /* Corona Vibrant Accent System */
   --accent: #0090e7;             /* Corona signature vibrant blue */
@@ -170,6 +184,16 @@
   --shadow-md: 0 4px 14px 0 rgba(0, 0, 0, 0.55);
   --shadow-lg: 0 10px 30px 0 rgba(0, 0, 0, 0.7);
   --shadow-primary: 0 4px 16px rgba(0, 144, 231, 0.4);
+
+  --accent-rgb: 0 144 231;
+  --success-rgb: 0 210 91;
+  --warning-rgb: 255 171 0;
+  --error-rgb: 252 66 74;
+  --ink-rgb: 255 255 255;
+  --shadow-rgb: 0 0 0;
+
+  --accent-gradient-hover: linear-gradient(135deg, #1fa3f2 0%, #00b84f 100%);
+  --overlay-backdrop: rgb(0 0 0 / 0.72);
 }
 
 *, *::before, *::after {
@@ -223,7 +247,7 @@ h1, h2, h3, h4, h5, h6,
   padding: 0 1.5rem;
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border);
-  box-shadow: 0 2px 10px rgba(5, 15, 36, 0.03);
+  box-shadow: 0 2px 10px rgb(var(--shadow-rgb) / 0.03);
   position: sticky;
   top: 0;
   z-index: 100;
@@ -247,12 +271,12 @@ h1, h2, h3, h4, h5, h6,
   width: 32px;
   height: 32px;
   background: var(--accent-gradient);
-  color: #ffffff;
+  color: var(--on-accent);
   border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 3px 10px rgba(255, 142, 41, 0.4);
+  box-shadow: 0 3px 10px rgb(var(--accent-rgb) / 0.4);
 }
 
 .brand-name {
@@ -328,8 +352,8 @@ h1, h2, h3, h4, h5, h6,
   font-size: 11px;
   font-weight: var(--font-weight-medium);
   padding: 0.08rem 0.35rem;
-  background: rgba(5, 15, 36, 0.04);
-  border: 1px solid rgba(5, 15, 36, 0.08);
+  background: rgb(var(--ink-rgb) / 0.04);
+  border: 1px solid rgb(var(--ink-rgb) / 0.08);
   border-radius: var(--radius-sm);
   color: var(--text-muted);
   margin-left: 0.25rem;
@@ -338,12 +362,12 @@ h1, h2, h3, h4, h5, h6,
 
 .nav-switcher-btn:hover .nav-kbd {
   color: var(--text-secondary);
-  border-color: rgba(5, 15, 36, 0.15);
+  border-color: rgb(var(--ink-rgb) / 0.15);
 }
 
 .nav-switcher-btn.active .nav-kbd {
-  background: rgba(255, 142, 41, 0.12);
-  border-color: rgba(255, 142, 41, 0.3);
+  background: rgb(var(--accent-rgb) / 0.12);
+  border-color: rgb(var(--accent-rgb) / 0.3);
   color: var(--accent-text);
 }
 
@@ -390,13 +414,56 @@ h1, h2, h3, h4, h5, h6,
   background: var(--bg-surface);
   color: var(--accent);
   border-color: var(--border);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 1px 4px rgb(var(--shadow-rgb) / 0.12);
   font-weight: var(--font-weight-semibold);
+}
+
+.theme-switch-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-color: var(--border-focus);
 }
 
 .theme-switch-label {
   font-size: var(--font-size-xs);
   letter-spacing: 0.01em;
+}
+
+/* Icon-only switcher on narrow screens so the top bar doesn't overflow */
+@media (max-width: 900px) {
+  .theme-switch-label {
+    display: none;
+  }
+  .theme-switch-btn {
+    padding: 0.35rem 0.45rem;
+  }
+}
+
+/* Smooth crossfade while the user switches themes (class is added briefly by App.jsx) */
+html.theme-switching,
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: var(--theme-transition) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.theme-switching,
+  html.theme-switching *,
+  html.theme-switching *::before,
+  html.theme-switching *::after {
+    transition: none !important;
+  }
+}
+
+/* Theme-aware text selection and scrollbars */
+::selection {
+  background: rgb(var(--accent-rgb) / 0.25);
+  color: var(--text-primary);
+}
+
+* {
+  scrollbar-color: var(--border-strong) transparent;
 }
 
 .account-pill {
@@ -421,7 +488,7 @@ h1, h2, h3, h4, h5, h6,
   height: 8px;
   border-radius: 50%;
   background: var(--success);
-  box-shadow: 0 0 6px rgba(39, 208, 149, 0.6);
+  box-shadow: 0 0 6px rgb(var(--success-rgb) / 0.6);
 }
 
 .account-name {
@@ -525,7 +592,7 @@ h1, h2, h3, h4, h5, h6,
   color: var(--text-primary);
   font-family: var(--font-sans);
   font-size: var(--font-size-md);
-  box-shadow: 0 1px 3px rgba(5, 15, 36, 0.03);
+  box-shadow: 0 1px 3px rgb(var(--shadow-rgb) / 0.03);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -536,7 +603,7 @@ h1, h2, h3, h4, h5, h6,
 .form-control:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(255, 142, 41, 0.18);
+  box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.18);
 }
 
 .form-control:disabled {
@@ -559,7 +626,7 @@ h1, h2, h3, h4, h5, h6,
   padding: 0 1.25rem;
   background: var(--accent-gradient);
   border: 1px solid transparent;
-  color: #ffffff;
+  color: var(--on-accent);
   font-family: var(--font-sans);
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-semibold);
@@ -571,18 +638,18 @@ h1, h2, h3, h4, h5, h6,
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: linear-gradient(135deg, #FF993E 0%, #E67919 100%);
-  box-shadow: 0 6px 18px rgba(255, 142, 41, 0.42);
+  background: var(--accent-gradient-hover);
+  box-shadow: 0 6px 18px rgb(var(--accent-rgb) / 0.42);
   transform: translateY(-1px);
 }
 
 .btn-primary:active:not(:disabled) {
   transform: translateY(0);
-  box-shadow: 0 2px 8px rgba(255, 142, 41, 0.35);
+  box-shadow: 0 2px 8px rgb(var(--accent-rgb) / 0.35);
 }
 
 .btn-primary:focus-visible {
-  outline: 3px solid rgba(255, 142, 41, 0.4);
+  outline: 3px solid rgb(var(--accent-rgb) / 0.4);
   outline-offset: 2px;
 }
 
@@ -616,7 +683,7 @@ h1, h2, h3, h4, h5, h6,
   background: #FFF7F0;
   border-color: var(--accent-border);
   color: var(--accent-text);
-  box-shadow: 0 4px 12px rgba(5, 15, 36, 0.05);
+  box-shadow: 0 4px 12px rgb(var(--shadow-rgb) / 0.05);
 }
 
 .btn-secondary:disabled {
@@ -915,7 +982,7 @@ h1, h2, h3, h4, h5, h6,
 
 .upload-dropzone:hover .dropzone-icon-box {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
   transform: scale(1.05);
 }
 
@@ -1209,7 +1276,7 @@ h1, h2, h3, h4, h5, h6,
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   color: var(--error-text);
-  background: rgba(245, 79, 95, 0.15);
+  background: rgb(var(--error-rgb) / 0.15);
   padding: 0.14rem 0.5rem;
   border-radius: var(--radius-sm);
 }
@@ -1221,7 +1288,7 @@ h1, h2, h3, h4, h5, h6,
 
 .diagnostic-item-help {
   padding-top: 0.45rem;
-  border-top: 1px solid rgba(245, 79, 95, 0.18);
+  border-top: 1px solid rgb(var(--error-rgb) / 0.18);
   font-size: var(--font-size-sm);
   color: var(--text-secondary);
   line-height: var(--line-height-normal);

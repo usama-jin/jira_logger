@@ -19,10 +19,10 @@
   position: relative;
   pointer-events: auto;
   border-radius: var(--radius-md);
-  background: #FFFFFF;
+  background: var(--bg-surface-elevated);
   border: 1px solid var(--border);
   border-left-width: 4px;
-  box-shadow: 0 10px 30px rgba(5, 15, 36, 0.12), 0 2px 6px rgba(5, 15, 36, 0.04);
+  box-shadow: 0 10px 30px rgb(var(--shadow-rgb) / 0.12), 0 2px 6px rgb(var(--shadow-rgb) / 0.04);
   overflow: hidden;
   transition: transform 0.15s ease, opacity 0.15s ease;
   animation: toastSlideIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -30,7 +30,7 @@
 
 .toast-item:hover {
   border-color: var(--border-strong);
-  box-shadow: 0 14px 36px rgba(5, 15, 36, 0.16);
+  box-shadow: 0 14px 36px rgb(var(--shadow-rgb) / 0.16);
 }
 
 .toast-item.exiting {
@@ -86,7 +86,7 @@
   width: 26px;
   height: 26px;
   border-radius: var(--radius-sm);
-  background: rgba(5, 15, 36, 0.04);
+  background: rgb(var(--ink-rgb) / 0.04);
   color: var(--toast-icon-color);
   margin-top: 1px;
 }
@@ -147,7 +147,7 @@
 
 .toast-close-btn:hover {
   color: var(--text-primary);
-  background: rgba(5, 15, 36, 0.05);
+  background: rgb(var(--ink-rgb) / 0.05);
 }
 
 .toast-message {

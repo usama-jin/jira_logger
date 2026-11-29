@@ -18,7 +18,8 @@ import {
   calculateTicketTotals, 
   formatSecondsToHuman, 
   formatSecondsToDecimalHours, 
-  parseTimeToSeconds 
+  parseTimeToSeconds,
+  toLocalDateString
 } from '../utils/timeUtils.js';
 import './WorklogViewer.css';
 
@@ -64,17 +65,17 @@ export function WorklogViewer({
   onSelectDate,
   onExportCSV
 }) {
-  const getToday = () => new Date().toISOString().split('T')[0];
+  const getToday = () => toLocalDateString();
 
   const getDaysAgo = (days) => {
     const d = new Date();
     d.setDate(d.getDate() - days);
-    return d.toISOString().split('T')[0];
+    return toLocalDateString(d);
   };
 
   const getFirstDayOfMonth = () => {
     const d = new Date();
-    return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().split('T')[0];
+    return toLocalDateString(new Date(d.getFullYear(), d.getMonth(), 1));
   };
 
   const [startDate, setStartDate] = useState(() => getFirstDayOfMonth());

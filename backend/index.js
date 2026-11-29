@@ -6,14 +6,63 @@ const axios = require('axios');
 const stream = require('stream');
 
 const app = express();
-app.use(cors());
-app.use(express.json());
+// This server forwards Jira credentials, so only the local frontend may call it
+const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+app.use(cors({
+    origin: (origin, cb) => cb(null, !origin || LOCAL_ORIGIN.test(origin))
+}));
+app.use(express.json({ limit: '2mb' }));
 
-const upload = multer({ storage: multer.memoryStorage() });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Run a Jira request, retrying when Jira rate-limits us (429) or is briefly unavailable (503)
+async function withRetry(requestFn, { retries = 3, baseDelayMs = 1000 } = {}) {
+    for (let attempt = 0; ; attempt++) {
+        try {
+            return await requestFn();
+        } catch (err) {
+            const status = err.response?.status;
+            if (attempt >= retries || (status !== 429 && status !== 503)) throw err;
+            const retryAfter = Number(err.response?.headers?.['retry-after']);
+            const delay = Number.isFinite(retryAfter) && retryAfter > 0
+                ? Math.min(retryAfter * 1000, 30000)
+                : baseDelayMs * 2 ** attempt;
+            await sleep(delay);
+        }
+    }
+}
+
+// Run an async fn over items with at most `limit` in flight at once
+async function mapWithConcurrency(items, limit, fn) {
+    let next = 0;
+    const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+        while (next < items.length) {
+            const index = next++;
+            await fn(items[index], index);
+        }
+    });
+    await Promise.all(workers);
+}
+
+const SEARCH_ENDPOINTS = ['/rest/api/3/search/jql', '/rest/api/2/search/jql', '/rest/api/2/search'];
+const MAX_SEARCH_ISSUES = 1000;
 
 // Format date to Jira format: YYYY-MM-DDThh:mm:ss.000+0000
 function formatJiraDate(dateString) {
     try {
+        if (!dateString) return null;
+        // A bare date is anchored at 12:00 UTC so the worklog stays on the same calendar
+        // day for users anywhere from UTC-11 to UTC+11. Midnight UTC would push it to the
+        // previous day for anyone west of Greenwich.
+        if (DATE_ONLY.test(dateString)) {
+            const [y, m, d] = dateString.split('-').map(Number);
+            const check = new Date(Date.UTC(y, m - 1, d));
+            if (check.getUTCMonth() !== m - 1 || check.getUTCDate() !== d) return null;
+            return `${dateString}T12:00:00.000+0000`;
+        }
         const date = new Date(dateString);
         if (isNaN(date.getTime())) return null;
         
@@ -90,20 +139,25 @@ async function processWorklogs(rows, { jiraUrl, jiraEmail, jiraToken }) {
         const startedDate = formatJiraDate(date);
         if (startedDate) {
             payload.started = startedDate;
+        } else if (date) {
+            // Without this, Jira would silently log the work against "now"
+            errors.push({ row: i + 1, issue_id, error: `Invalid date '${date}' (expected YYYY-MM-DD)` });
+            continue;
         }
 
         try {
             const baseUrl = jiraUrl.replace(/\/+$/, ''); // remove trailing slash
             // Use v2 API as it works across most Jira versions and accepts plain text comment
             const url = `${baseUrl}/rest/api/2/issue/${encodeURIComponent(issue_id)}/worklog`;
-            
-            const response = await axios.post(url, payload, {
+
+            const response = await withRetry(() => axios.post(url, payload, {
                 headers: {
                     'Authorization': authHeader,
                     'Content-Type': 'application/json',
                     'Accept': 'application/json'
-                }
-            });
+                },
+                timeout: 20000
+            }));
 
             logs.push({ row: i + 1, issue_id, status: 'Success', worklogId: response.data.id });
         } catch (err) {
@@ -340,6 +394,16 @@ app.post('/api/fetch-worklogs', async (req, res) => {
         if (!startDate || !endDate) {
             return res.status(400).json({ error: 'Both Start Date and End Date are required' });
         }
+        // Dates are interpolated into JQL, so only accept strict YYYY-MM-DD
+        if (!DATE_ONLY.test(startDate) || !DATE_ONLY.test(endDate)) {
+            return res.status(400).json({ error: 'Dates must be in YYYY-MM-DD format' });
+        }
+        if (startDate > endDate) {
+            return res.status(400).json({ error: 'Start Date must be on or before End Date' });
+        }
+        if (issueKey && !/^[A-Za-z][A-Za-z0-9_]*-\d+$/.test(issueKey)) {
+            return res.status(400).json({ error: `'${issueKey}' is not a valid Jira issue key (e.g. PROJ-123)` });
+        }
 
         // Setup Auth Header
         let authHeader = '';
@@ -384,6 +448,7 @@ app.post('/api/fetch-worklogs', async (req, res) => {
         }
 
         const matchingWorklogs = [];
+        const warnings = [];
 
         if (issueKey) {
             // Fetch worklogs for a single specific issue
@@ -437,57 +502,67 @@ app.post('/api/fetch-worklogs', async (req, res) => {
             }
             jql += ' ORDER BY updated DESC';
 
-            // Query /rest/api/3/search/jql with fallback for on-premise Jira Server/Data Center
+            // Query /rest/api/3/search/jql with fallback for on-premise Jira Server/Data Center,
+            // following pagination so date ranges touching many issues are not cut off
             async function executeJqlSearch(jqlQuery) {
                 const searchPayload = {
                     jql: jqlQuery,
                     fields: ['summary', 'worklog', 'status', 'project'],
-                    maxResults: 50
+                    maxResults: 100
                 };
+                const post = (path, payload) => withRetry(() => axios.post(`${baseUrl}${path}`, payload, {
+                    headers: clientHeaders,
+                    timeout: 15000
+                }));
 
-                try {
-                    return await axios.post(`${baseUrl}/rest/api/3/search/jql`, searchPayload, {
-                        headers: clientHeaders,
-                        timeout: 15000
-                    });
-                } catch (err3) {
-                    if (err3.response?.status === 404) {
-                        try {
-                            return await axios.post(`${baseUrl}/rest/api/2/search/jql`, searchPayload, {
-                                headers: clientHeaders,
-                                timeout: 15000
-                            });
-                        } catch (err2jql) {
-                            if (err2jql.response?.status === 404) {
-                                return await axios.post(`${baseUrl}/rest/api/2/search`, searchPayload, {
-                                    headers: clientHeaders,
-                                    timeout: 15000
-                                });
-                            }
-                            throw err2jql;
-                        }
+                let endpoint;
+                let page;
+                for (const candidate of SEARCH_ENDPOINTS) {
+                    try {
+                        page = (await post(candidate, searchPayload)).data;
+                        endpoint = candidate;
+                        break;
+                    } catch (err) {
+                        if (err.response?.status !== 404 || candidate === SEARCH_ENDPOINTS.at(-1)) throw err;
                     }
-                    throw err3;
                 }
+
+                // Enhanced search (/search/jql) pages by token; legacy /search pages by offset
+                const usesToken = endpoint.endsWith('/search/jql');
+                const found = [...(page?.issues || [])];
+                while (found.length < MAX_SEARCH_ISSUES) {
+                    let nextPayload;
+                    if (usesToken) {
+                        if (page?.isLast || !page?.nextPageToken) break;
+                        nextPayload = { ...searchPayload, nextPageToken: page.nextPageToken };
+                    } else {
+                        if (!page?.issues?.length || found.length >= (page.total ?? 0)) break;
+                        nextPayload = { ...searchPayload, startAt: found.length };
+                    }
+                    page = (await post(endpoint, nextPayload)).data;
+                    found.push(...(page?.issues || []));
+                }
+                if (found.length >= MAX_SEARCH_ISSUES) {
+                    warnings.push(`Only the first ${MAX_SEARCH_ISSUES} matching issues were scanned. Narrow the date range for complete results.`);
+                }
+                return found.slice(0, MAX_SEARCH_ISSUES);
             }
 
-            let searchRes;
+            let issues;
             try {
-                searchRes = await executeJqlSearch(jql);
+                issues = await executeJqlSearch(jql);
             } catch (searchErr) {
                 // If currentUser() in JQL caused an error, retry without it
                 if (onlyMyLogs) {
                     const fallbackJql = `worklogDate >= "${startDate}" AND worklogDate <= "${endDate}" ORDER BY updated DESC`;
-                    searchRes = await executeJqlSearch(fallbackJql);
+                    issues = await executeJqlSearch(fallbackJql);
                 } else {
                     throw searchErr;
                 }
             }
 
-            const issues = searchRes.data?.issues || [];
-
-            await Promise.all(
-                issues.map(async (issue) => {
+            // Bounded concurrency avoids tripping Jira's rate limiter on large result sets
+            await mapWithConcurrency(issues, 6, async (issue) => {
                     const issueKeyStr = issue.key;
                     const summary = issue.fields?.summary || issueKeyStr;
                     let worklogs = issue.fields?.worklog?.worklogs || [];
@@ -495,13 +570,14 @@ app.post('/api/fetch-worklogs', async (req, res) => {
                     // Fetch worklogs if not returned in search results or if total exceeds page
                     if (!worklogs.length || (issue.fields?.worklog?.total && issue.fields.worklog.total > worklogs.length)) {
                         try {
-                            const fullWorklogsRes = await axios.get(
+                            const fullWorklogsRes = await withRetry(() => axios.get(
                                 `${baseUrl}/rest/api/2/issue/${encodeURIComponent(issueKeyStr)}/worklog`,
                                 { headers: clientHeaders, timeout: 10000 }
-                            );
+                            ));
                             worklogs = fullWorklogsRes.data?.worklogs || worklogs;
                         } catch (e) {
-                            // Fall back to existing worklogs
+                            // Fall back to existing worklogs, but tell the user totals may be low
+                            warnings.push(`Could not load all worklogs for ${issueKeyStr}; its totals may be incomplete.`);
                         }
                     }
 
@@ -532,8 +608,7 @@ app.post('/api/fetch-worklogs', async (req, res) => {
                             });
                         }
                     }
-                })
-            );
+            });
         }
 
         // Sort by date descending, then by issueId
@@ -550,7 +625,8 @@ app.post('/api/fetch-worklogs', async (req, res) => {
             totalCount: matchingWorklogs.length,
             totalSeconds,
             startDate,
-            endDate
+            endDate,
+            warnings
         });
 
     } catch (err) {
@@ -562,8 +638,10 @@ app.post('/api/fetch-worklogs', async (req, res) => {
 
 if (require.main === module) {
     const PORT = process.env.PORT || 3001;
-    app.listen(PORT, () => {
-        console.log(`Backend server running on port ${PORT}`);
+    // Bind to loopback by default so other machines on the network can't use this as a Jira proxy
+    const HOST = process.env.HOST || '127.0.0.1';
+    app.listen(PORT, HOST, () => {
+        console.log(`Backend server running on http://${HOST}:${PORT}`);
     });
 }
 

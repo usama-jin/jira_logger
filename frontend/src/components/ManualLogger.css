@@ -113,15 +113,15 @@
   color: var(--text-primary);
   font-family: var(--font-sans);
   font-size: var(--font-size-base);
-  box-shadow: 0 1px 2px rgba(5, 15, 36, 0.03);
+  box-shadow: 0 1px 2px rgb(var(--shadow-rgb) / 0.03);
   transition: all 0.15s ease;
 }
 
 .manual-cell-input:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(255, 142, 41, 0.18);
-  background: #FFFFFF;
+  box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.18);
+  background: var(--bg-input);
 }
 
 .manual-cell-input.mono {

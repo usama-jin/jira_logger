@@ -37,12 +37,12 @@
   width: 36px;
   height: 36px;
   background: var(--accent-gradient);
-  color: #ffffff;
+  color: var(--on-accent);
   border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 3px 10px rgba(255, 142, 41, 0.4);
+  box-shadow: 0 3px 10px rgb(var(--accent-rgb) / 0.4);
 }
 
 .connection-panel-title {
